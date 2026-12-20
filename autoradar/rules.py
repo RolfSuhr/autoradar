@@ -5,6 +5,23 @@ from . import config as C
 STELLANTIS = {"peugeot", "citroen", "citroën", "opel", "ds", "fiat", "jeep"}
 
 
+def _num(s):
+    d = re.sub(r"[^\d]", "", str(s or ""))
+    return int(d) if d else None
+
+
+def scan_text(text, price=None):
+    """Inseratstext → (barpreis, warnbegriffe)."""
+    t = re.sub(r"<[^>]+>", " ", text or "")
+    cash = None
+    for m in C.CASH.finditer(t):
+        x = _num(m.group(1))
+        if x and (not price or price - 300 <= x <= price + 8000) and 1000 <= x <= 100000:
+            cash = x
+            break
+    return cash, [label for rx, label in C.RED_FLAGS if rx.search(t)]
+
+
 def _txt(r):
     return f"{r.get('model','')} {r.get('version','')}"
 
@@ -78,10 +95,20 @@ def notes(r):
 
 
 def warnings(r, cy):
-    """Unplausible Daten."""
-    w, y, km = [], r.get("year") or 0, r.get("km") or 0
+    """Warnbegriffe aus dem Text + auffällige km-Baujahr-Kombinationen."""
+    w = list(r.get("flags") or [])
+    y, km = r.get("year") or 0, r.get("km")
+    if not y or km is None:
+        return w
+    age = max(0.5, cy - y + 0.5)
+    per = km / age
+    f = lambda n: f"{n:,.0f}".replace(",", ".")  # noqa: E731
     if y >= cy - 1 and km > 50000:
-        w.append(f"{km:,} km bei Baujahr {y} – unplausibel".replace(",", "."))
-    if y and y <= cy - 4 and km < 8000:
-        w.append("sehr wenige km für das Alter – Tacho/Daten prüfen")
+        w.append(f"{f(km)} km bei Baujahr {y} – unplausibel")
+    elif per > 35000:
+        w.append(f"sehr viel gefahren: ~{f(per)} km/Jahr (Mietwagen/Taxi?)")
+    if y <= cy - 3 and km < 2000 * age and km < 10000:
+        w.append(f"auffällig wenig km ({f(km)} in {int(age)} Jahren) – Tacho/Daten prüfen")
+    if km in (0, 1) and y <= cy - 1:
+        w.append("km-Angabe fehlt oder 0")
     return w

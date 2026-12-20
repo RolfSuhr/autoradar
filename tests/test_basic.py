@@ -1,7 +1,7 @@
 """Offline-Test mit nachgebauten Portaldaten: Parser, Zusammenführen, Bewertung, Webseite."""
 import json, random, subprocess, sys
 from pathlib import Path
-from autoradar import autoscout, wallapop, rules, collect
+from autoradar import autoscout, wallapop, rules, collect, cochesnet, cochescom, buscocoches, build
 from autoradar.store import State
 
 AS = {"id": "abc-1", "url": "/anuncios/dacia-duster-x-abc-1?src=1", "images": ["https://img/x.jpg"],
@@ -28,8 +28,46 @@ def test_parsers():
     d = autoscout.parse_detail(DET, 15000)
     assert d["cash"] == 17000 and d["carplay"] and d["hp"] == 116
     w = wallapop.parse_item(WP)
-    assert w["km"] == 45000 and w["hp"] == 110 and w["carplay"] and wallapop._on_gc(w)
-    assert not wallapop._on_gc(dict(w, lat=28.46, lon=-16.25))  # Teneriffa
+    assert w["km"] == 45000 and w["hp"] == 110 and w["carplay"] and wallapop._canary(w) and w["island"] == "Gran Canaria"
+    assert wallapop._canary(dict(w, zip="38400")) and not wallapop._canary(dict(w, zip="28001"))
+    assert r["island"] == "Gran Canaria"
+
+
+CN = {"id": "71323195", "url": "/opel-x-71323195-covo.aspx", "make": "OPEL", "model": "Mokka", "title": "OPEL Mokka 1.2T GS",
+      "fuelType": "Gasolina", "price": 15990, "isFinanced": True, "km": 26000, "year": 2023, "hp": 130,
+      "isProfessional": True, "location": {"mainProvinceId": 35, "cityLiteral": "Yaiza"}, "img": "https://a/x.jpg"}
+CC = {"id": "u1", "visibleId": "RzV", "make": {"name": "LEXUS"}, "model": {"name": "LBX"}, "version": {"name": "E"},
+      "fuel": {"name": "Híbrido"}, "mileage": {"amount": 8970}, "price": {"amount": 28990}, "priceOffer": {"amount": 26490},
+      "currentProvince": {"id": "38"}, "registration": {"month": "5", "year": "2025"}, "transmission": {"name": "Automática"},
+      "measures": {"bodyLength": 4190, "bodySeats": 5}, "color": {"original": "Gris"}, "engine": {"powerCv": 136},
+      "dealer": {"name": "Flexicar"}, "showroomList": [{"province": {"id": "35"}, "city": "Arrecife"},
+                                                      {"province": {"id": "38"}, "city": "Adeje"}],
+      "extraData": {"originalData": {"make": "Lexus", "model": "LBX", "version": "1.5 136cv HEV"}}}
+BC = ('<div class="vehiclesItemMainImageWrapper"><a href="/vw-golf-de-segunda-mano-en-las-palmas/life-ref552188.html">'
+      '<img src="/data/v/x.jpg"></a></div><div class="vehiclesItemPriceMonthly">209 €</div><div class="vehiclesItemPriceLabel">CUOTA MES</div>'
+      '<div class="vehiclesItemPriceBank">14.985 €</div><div class="vehiclesItemPriceLabel">PVP FINANCIADO</div>'
+      '<div class="vehiclesItemPriceCash">15.985 €</div><div class="vehiclesItemPriceLabel">PVP CONTADO</div>'
+      '<div class="vehiclesItemBrandModelVersion"><b>VOLKSWAGEN GOLF</b> Life 1.0 TSI 81kW (110CV)</div>'
+      '<div class="vehiclesItemValues">Julio 2021<br>Gasolina</div><div class="vehiclesItemValues">95.303 km<br>Las Palmas</div>')
+
+
+def test_new_sources():
+    n = cochesnet.parse_item(CN)
+    assert n["cond"] and n["island"] == "Lanzarote" and n["version"] == "1.2T GS" and not n["private"]
+    c = cochescom.parse_item(CC)
+    assert c["cash"] == 28990 and c["price"] == 26490 and c["cond"] and c["gear"] == "A" and c["island"] == "Teneriffa"
+    assert c["reg"] == "05/2025" and c["seats"] == 5
+    b = buscocoches.parse_card(BC)
+    assert b["cash"] == 15985 and b["price"] == 14985 and b["km"] == 95303 and b["year"] == 2021 and b["hp"] == 110
+    assert b["reg"] == "07/2021" and b["make"] == "Volkswagen"
+    cash, flags = rules.scan_text("Coche procedente de alquiler. Precio al contado 12.500€", 11500)
+    assert cash == 12500 and any("Mietwagen" in f for f in flags)
+    w = rules.warnings({"year": 2025, "km": 90000}, 2026)
+    assert any("unplausibel" in x for x in w)
+    a = dict(id="as-1", src="as", make="Volkswagen", model="Golf", year=2021, km=95000, price=15000, url="u1")
+    d = dict(id="bc-1", src="bc", make="VOLKSWAGEN", model="GOLF", year=2021, km=95303, price=14985, cash=15985, url="u2")
+    build.dedupe([a, d])
+    assert d.get("dup") is None and a.get("dup") == "bc-1" and d["also"][0]["src"] == "AutoScout24"
 
 
 def test_rules():

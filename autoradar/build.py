@@ -15,17 +15,56 @@ def _eff(r):
     """Detaildaten (Barpreis, Farbe, PS, CarPlay) in den Datensatz übernehmen."""
     d = r.get("det") or {}
     r = dict(r)
-    r["cash"] = d.get("cash")
-    r["color"] = d.get("color")
+    r["cash"] = d.get("cash") or r.get("cash")
+    r["flags"] = sorted(set((r.get("flags") or []) + (d.get("flags") or [])))
+    r["color"] = d.get("color") or r.get("color")
     r["hp"] = r.get("hp") or d.get("hp")
     r["carplay"] = bool(d.get("carplay") or r.get("carplay"))
     r["owners"], r["accident"] = d.get("owners"), d.get("accident")
-    r["seats"], r["upholstery"], r["eq_known"] = d.get("seats"), d.get("upholstery"), d.get("eq_known")
+    r["seats"] = d.get("seats") or r.get("seats")
+    r["upholstery"], r["eq_known"] = d.get("upholstery"), d.get("eq_known")
     return r
 
 
+def _norm(s):
+    return re.sub(r"[^a-z0-9]", "", (s or "").lower().replace("volkswagen", "vw"))
+
+
 def _key(r):
-    return f"{(r.get('make') or '').lower()}|{(r.get('model') or '').lower().strip()}"
+    return f"{_norm(r.get('make'))}|{_norm((r.get('model') or '').split(' ')[0])}"
+
+
+PREF = {"as": 0, "cc": 1, "cn": 2, "bc": 3, "wp": 4}
+SRCNAME = {"as": "AutoScout24", "cc": "coches.com", "cn": "coches.net", "bc": "buscocoches", "wp": "wallapop"}
+
+
+def dedupe(rows):
+    """Dasselbe Auto auf mehreren Portalen → ein Eintrag (bevorzugt mit Barpreis), die anderen als „auch auf“."""
+    b = defaultdict(list)
+    for r in rows:
+        if not r.get("gone") and r.get("year") and r.get("km") and r.get("price"):
+            b[(_key(r), r["year"])].append(r)
+    for xs in b.values():
+        if len({x["src"] for x in xs}) < 2:
+            continue
+        xs.sort(key=lambda x: (not x.get("cash"), PREF.get(x["src"], 9)))
+        used = set()
+        for i, a in enumerate(xs):
+            if a["id"] in used:
+                continue
+            for c in xs[i + 1:]:
+                if c["id"] in used or c["src"] == a["src"]:
+                    continue
+                if abs(c["km"] - a["km"]) <= 500 and abs(c["price"] - a["price"]) <= 0.08 * a["price"]:
+                    used.add(c["id"])
+                    c["dup"] = a["id"]
+                    a.setdefault("also", []).append(dict(src=SRCNAME.get(c["src"], c["src"]), url=c["url"],
+                                                         price=c["price"], cash=c.get("cash")))
+                    if not a.get("cash") and c.get("cash"):
+                        a["cash"], a["cash_src"] = c["cash"], SRCNAME.get(c["src"])
+                    a["flags"] = sorted(set(a.get("flags") or []) | set(c.get("flags") or []))
+                    a["carplay"] = a.get("carplay") or c.get("carplay")
+    return rows
 
 
 def market(rows, cy):
@@ -68,10 +107,12 @@ def main():
     (out / "data").mkdir(parents=True, exist_ok=True)
     st = State(a.store)
     cy = datetime.now(ZoneInfo(C.TZ)).year
-    rows = [_eff(r) for r in st.items.values()]
-    mod = market(rows, cy)
+    rows = dedupe([_eff(r) for r in st.items.values()])
+    mod = market([r for r in rows if not r.get("dup")], cy)
     res = []
     for r in rows:
+        if r.get("dup"):
+            continue
         ok, why = rules.check(r, cy)
         exp, n = expected(mod, r, cy)
         score = round((exp - r["price"]) / exp, 3) if exp and r.get("price") else None
@@ -88,7 +129,8 @@ def main():
             "hp": r.get("hp"), "color": r.get("color"), "cp": r.get("carplay"), "city": r.get("city"),
             "seller": r.get("seller"), "priv": r.get("private"), "owners": r.get("owners"),
             "ok": ok, "why": why, "wish": rules.wishes(r), "notes": rules.notes(r), "warn": warn,
-            "seats": r.get("seats"), "uph": r.get("upholstery"),
+            "seats": r.get("seats"), "uph": r.get("upholstery"), "island": r.get("island"),
+            "also": r.get("also") or [], "cash_src": r.get("cash_src"),
             "exp": round(exp) if exp else None, "score": score, "n": n,
             "drop": (p0 - r["price"]) if p0 and r.get("price") and p0 > r["price"] else 0,
             "hist": h[-12:], "first": r.get("first"), "seen": r.get("seen"), "gone": r.get("gone"),
@@ -109,7 +151,7 @@ def main():
         e = dict(name=s["name"], kind=s["kind"], url=s.get("url"))
         if s.get("collect"):
             x = st.status.get(s["collect"]) or {}
-            e.update(state="abgefragt" if x.get("ok") else "gesperrt" if "403" in str(x.get("err")) else "fehler",
+            e.update(state="abgefragt" if x.get("ok") else ("gesperrt" if re.search(r"403|429|blockiert", str(x.get("err"))) else "fehler") if x else "noch nicht abgefragt",
                      ts=x.get("ts"), last_ok=x.get("last_ok"), n=x.get("n") if x.get("ok") else None,
                      note=x.get("err") or "Inserate werden gesammelt")
         else:
@@ -121,7 +163,7 @@ def main():
             e["on_as"] = sum(1 for x in res if x["src"] == "as" and not x["gone"] and rx.search(x["seller"] or ""))
         sites.append(e)
     meta = {"built": now, "run": st.status.get("run"), "status": {k: v for k, v in st.status.items() if k not in ("run", "probe")},
-            "crit": C.CRIT, "sites": sites, "n": len(res), "active": sum(1 for x in res if not x["gone"])}
+            "crit": C.CRIT, "sites": sites, "dups": sum(1 for r in rows if r.get("dup")), "n": len(res), "active": sum(1 for x in res if not x["gone"])}
     (out / "data" / "listings.json").write_text(
         json.dumps({"meta": meta, "items": res, "market": mk}, ensure_ascii=False, separators=(",", ":")), "utf-8")
     for f in SITE.iterdir():

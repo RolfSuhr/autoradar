@@ -1,9 +1,11 @@
 """Ein Lauf: alle Quellen abfragen, Zustand fortschreiben (neu, Preisänderung, verschwunden)."""
 import argparse, time, traceback
-from . import autoscout, wallapop, probe, config as C
+from . import autoscout, wallapop, cochesnet, cochescom, buscocoches, probe, config as C
 from .store import State, now_iso, days_since
 
-SOURCES = {"as": ("AutoScout24", autoscout.collect), "wp": ("wallapop", wallapop.collect)}
+SOURCES = {"as": ("AutoScout24", autoscout.collect), "cn": ("coches.net", cochesnet.collect),
+           "cc": ("coches.com", cochescom.collect), "bc": ("buscocoches", buscocoches.collect),
+           "wp": ("wallapop", wallapop.collect)}
 KEEP = ("first", "seen", "gone", "hist", "det", "det_ts", "det_price")
 
 
