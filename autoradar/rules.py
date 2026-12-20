@@ -107,8 +107,8 @@ def warnings(r, cy):
         w.append(f"{f(km)} km bei Baujahr {y} – unplausibel")
     elif per > 35000:
         w.append(f"sehr viel gefahren: ~{f(per)} km/Jahr (Mietwagen/Taxi?)")
-    if y <= cy - 3 and km < 2000 * age and km < 10000:
+    if km <= 1 and y <= cy - 1:
+        w.append("km-Angabe fehlt oder 0 – nachfragen")
+    elif y <= cy - 3 and km < 2000 * age and km < 10000:
         w.append(f"auffällig wenig km ({f(km)} in {int(age)} Jahren) – Tacho/Daten prüfen")
-    if km in (0, 1) and y <= cy - 1:
-        w.append("km-Angabe fehlt oder 0")
     return w
