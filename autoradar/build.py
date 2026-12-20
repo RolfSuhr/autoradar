@@ -31,7 +31,7 @@ def market(rows, cy):
     """Erwarteter Preis je Modell aus Alter und km (lineare Regression, sonst Median)."""
     g = defaultdict(list)
     for r in rows:
-        if r.get("price") and r.get("year") and r.get("km") is not None:
+        if r.get("price") and r.get("year") and r.get("km") is not None and (r.get("model") or "").strip():
             g[_key(r)].append(r)
     model = {}
     for k, xs in g.items():
@@ -49,7 +49,7 @@ def market(rows, cy):
 
 
 def expected(model, r, cy):
-    m = model.get(_key(r))
+    m = model.get(_key(r)) if (r.get("model") or "").strip() else None
     if not m or not r.get("year") or r.get("km") is None:
         return None, 0
     if m[0] == "fit":
