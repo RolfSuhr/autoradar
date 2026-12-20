@@ -51,6 +51,8 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{ba
   <button data-tab="list" class="on">Angebote</button>
   <button data-tab="market">Marktübersicht</button>
   <button data-tab="gone">Verkauft</button>
+  <button data-tab="crit">Kriterien</button>
+  <button data-tab="sites">Quellen</button>
   <button data-tab="about">So funktioniert's</button>
 </nav>
 <main>
@@ -90,15 +92,34 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{ba
   <p class="sub">Inserate, die in den letzten 60 Tagen verschwunden sind – meist verkauft. Zeigt, was wirklich weggeht und zu welchem Preis.</p>
   <table id="gtab"></table>
 </section>
+<section id="tab-crit" class="hidden prose">
+  <h3>Muss (sonst „passt nicht“)</h3>
+  <ul>
+    <li><b>Preis:</b> bar bis <span id="c-price"></span> (steht kein Barpreis im Inserat, zählt der Werbepreis)</li>
+    <li><b>Alter:</b> unter 10 Jahre, also ab Baujahr <span id="c-year"></span> – ITV dann nur alle 2 Jahre</li>
+    <li><b>Platz:</b> mindestens 5 Sitze, höchstens ca. 4,50 m lang, keine Kastenwagen oder Hochdachkombis, keine Kombis/Langversionen. Ausnahme: <b>Bulli</b> (Multivan, California, Caravelle) ist erlaubt</li>
+    <li><b>Motor:</b> Turbo (Benzin oder Diesel) oder kräftiger Hybrid – keine schwachen Saugmotoren, keine reinen Elektroautos</li>
+    <li><b>Marke:</b> gängig – VW, Seat/Cupra, Skoda, Hyundai, Kia, Toyota, Renault, Peugeot, dazu Dacia und Honda</li>
+    <li><b>Auf den Kanaren zugelassen</b> (IGIC bezahlt) – alle Inserate hier stehen auf Gran Canaria</li>
+  </ul>
+  <h3>Wunsch (Hinweis am Inserat, kein Ausschluss)</h3>
+  <ul>
+    <li><b>Apple CarPlay oder Android Auto</b> – erkannt aus Ausstattung und Beschreibung; fehlt die Angabe, nachfragen</li>
+    <li><b>Helle Außenfarbe</b>, keine abblätternde Klarlacklackierung (laca quemada) – Lack nur vor Ort prüfbar</li>
+    <li><b>Stoffsitze</b> statt Vollleder, starke Klimaautomatik, ab Werk getönte Scheiben</li>
+    <li><b>Automatik:</b> Berganfahrhilfe und manuelle Gasse bzw. gute Motorbremse; Schalter mit Berganfahrhilfe</li>
+    <li><b>Schlafen (Bonus):</b> Liegefläche 1,80–1,90 m mit umgeklappter Rückbank, ideal verschiebbare Rückbank, doppelter Ladeboden oder umklappbarer Beifahrersitz</li>
+  </ul>
+  <p class="sub">Kilometerstand und PS sind keine festen Kriterien – dafür gibt es die Filter unter „Angebote“.</p>
+</section>
+<section id="tab-sites" class="hidden">
+  <p class="sub" id="sites-sub"></p>
+  <table id="stab"></table>
+  <p class="sub">„abgefragt“ = Inserate werden gesammelt · „erreichbar“ = Seite antwortet, aber noch kein Sammler gebaut · „gesperrt“ = Seite blockiert automatische Abrufe von GitHub · Händler, die auf AutoScout24 inserieren, sind über AutoScout24 schon abgedeckt.</p>
+</section>
 <section id="tab-about" class="hidden prose">
   <h3>Was die Seite macht</h3>
-  <p>Sammelt alle 6 Stunden die Auto-Inserate auf Gran Canaria von <b>AutoScout24</b> (fast alle Händler der Insel) und <b>wallapop</b> (viele Privatangebote), bis 20.000 €, ab Baujahr 2018, bis 120.000 km.</p>
-  <h3>Kriterien „passt“</h3>
-  <p id="critx"></p>
-  <ul>
-    <li>Gängige Marke, mind. 100 PS, Turbo, Hybrid oder Diesel (keine schwachen Saugmotoren)</li>
-    <li>Keine Kastenwagen/Hochdachkombis, keine Kombis oder Modelle über ca. 4,50 m, keine Kleinstwagen</li>
-  </ul>
+  <p>Sammelt einmal täglich die Auto-Inserate auf Gran Canaria bis 20.000 € und höchstens 9 Jahre alt. Welche Webseiten abgefragt werden können, steht unter <b>Quellen</b>, die Kriterien unter <b>Kriterien</b>.</p>
   <h3>Bester Deal</h3>
   <p>Je Modell wird aus allen Inseraten (auch verkauften) ein erwarteter Preis nach Baujahr und Kilometern berechnet. „12 % unter Markt“ heißt: so viel günstiger als ein vergleichbares Auto. Grundlage ist der Werbepreis, damit alle Inserate vergleichbar sind. Sehr viel günstiger (über 35 %) wird als verdächtig markiert.</p>
   <h3>Barpreis</h3>
@@ -121,7 +142,7 @@ function bindFilters(){ids.forEach(k=>{const el=$("#f-"+k);if(!el)return;if(el.t
   el.addEventListener(el.type==="checkbox"||el.tagName==="SELECT"?"change":"input",()=>{F[k]=el.type==="checkbox"?el.checked:el.value;store.set("f",F);shown=60;render()})})}
 $("#reset").onclick=()=>{F=Object.assign({},DEF);store.set("f",F);ids.forEach(k=>{const el=$("#f-"+k);if(el){if(el.type==="checkbox")el.checked=!!F[k];else el.value=F[k]}});render()};
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-function tab(t){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));["list","market","gone","about"].forEach(x=>$("#tab-"+x).classList.toggle("hidden",x!==t))}
+function tab(t){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));["list","market","gone","crit","sites","about"].forEach(x=>$("#tab-"+x).classList.toggle("hidden",x!==t))}
 const ago=ts=>{if(!ts)return"";const d=(Date.now()-Date.parse(ts.replace("Z",":00Z")))/864e5;return d<1?"heute":d<2?"gestern":"vor "+Math.floor(d)+" Tagen"};
 const dmy=ts=>ts?new Date(ts.length>10?ts.replace("Z",":00Z"):ts).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"}):"";
 const eff=x=>x.cash||x.price;
@@ -146,7 +167,7 @@ function card(x){const isNew=x.first&&(Date.now()-Date.parse(x.first.replace("Z"
   const sp=[x.reg||x.year,x.km!=null?fmt(x.km)+" km":null,x.hp?x.hp+" PS":null,x.gear==="A"?"Automatik":"Manuell",x.fuel,x.color,x.cp?"CarPlay ✓":null,x.owners?x.owners+". Hand":null].filter(Boolean).map(s=>`<span>${s}</span>`).join("");
   const mkt=x.exp?`<div class="mkt ${x.score>0?"g":"r"}">Markt: ~${eur(x.exp)} (${x.n} Inserate) · ${x.score>0?Math.round(x.score*100)+" % günstiger":Math.round(-x.score*100)+" % teurer"}</div>`:"";
   const hist=x.hist&&x.hist.length>1?`<div class="mkt r">Preisverlauf: ${x.hist.map(h=>eur(h[1])+" ("+dmy(h[0])+")").join(" → ")}</div>`:"";
-  const n=[...x.warn.map(s=>`<li class="w">${s}</li>`),...x.notes.map(s=>`<li>${s}</li>`),...(x.ok?[]:[`<li class="x">passt nicht: ${x.why.join(", ")}</li>`])].join("");
+  const n=[...x.warn.map(s=>`<li class="w">${s}</li>`),...x.notes.map(s=>`<li>${s}</li>`),...(x.wish||[]).map(s=>`<li>${s}</li>`),...(x.ok?[]:[`<li class="x">passt nicht: ${x.why.join(", ")}</li>`])].join("");
   return `<div class="card${x.ok?"":" no"}"><div class="img" style="${x.img?`background-image:url('${x.img}')`:""}"><div class="badges">${b.join("")}</div></div>
   <div class="body"><div class="t">${x.make} ${x.model}</div><div class="v">${x.ver||""}</div><div class="price">${price}</div><div class="specs">${sp}</div>${mkt}${hist}${n?`<ul class="n">${n}</ul>`:""}
   <div class="foot"><span>${x.seller||""}${x.city?" · "+x.city:""} · ${ago(x.first)}</span><span><button class="ic${FAV.has(x.id)?" on":""}" data-fav="${x.id}" title="merken">${FAV.has(x.id)?"★":"☆"}</button> <button class="ic" data-hid="${x.id}" title="${HID.has(x.id)?"wieder zeigen":"ausblenden"}">${HID.has(x.id)?"↺":"✕"}</button> <a href="${x.url}" target="_blank" rel="noopener">Inserat ↗</a></span></div></div></div>`}
@@ -164,6 +185,11 @@ function market(){const cols=[["make","Marke"],["model","Modell"],["n","Inserate
   $("#mtab").innerHTML=`<tr>${cols.map(c=>`<th data-k="${c[0]}" class="${c[2]?"r":""}">${c[1]}</th>`).join("")}</tr>`+xs.map(m=>`<tr data-m="${m.model}"><td>${m.make}</td><td><a href="#" data-m="${m.model}">${m.model}</a></td><td class="r">${m.n}</td><td class="r">${m.ok}</td><td class="r">${eur(m.min)}</td><td class="r">${eur(m.med)}</td><td class="r">${fmt(m.km)}</td></tr>`).join("")}
 $("#mtab").addEventListener("click",e=>{const th=e.target.closest("th");if(th){msort={k:th.dataset.k,d:msort.k===th.dataset.k?-msort.d:-1};market();return}
   const a=e.target.closest("a[data-m]");if(a){e.preventDefault();F.q=a.dataset.m;F.ok=false;$("#f-q").value=F.q;$("#f-ok").checked=false;store.set("f",F);tab("list");render()}});
+function sites(m){const lab={abgefragt:"✓ abgefragt",erreichbar:"✓ erreichbar – noch kein Sammler",gesperrt:"✗ gesperrt",fehler:"✗ Fehler","nicht geprüft":"– nicht geprüft","noch nicht geprüft":"– noch nicht geprüft"};
+  const dt=t=>t?new Date(t.replace("Z",":00Z")).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"}):"–";
+  $("#sites-sub").textContent=`Letzte Abfrage: ${dt(m.run)} · läuft einmal täglich`;
+  $("#stab").innerHTML=`<tr><th>Webseite</th><th>Art</th><th>Status</th><th>Inserate</th><th>zuletzt geprüft</th><th>zuletzt ok</th><th>Hinweis</th></tr>`+
+  m.sites.map(s=>`<tr><td>${s.url&&safeUrl(s.url)?`<a href="${safeUrl(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`:esc(s.name)}</td><td>${esc(s.kind)}</td><td>${lab[s.state]||esc(s.state)}</td><td class="r">${s.n!=null?fmt(s.n):s.on_as!=null?fmt(s.on_as)+" über AutoScout24":"–"}</td><td>${dt(s.ts)}</td><td>${dt(s.last_ok)}</td><td>${esc(s.note||"")}</td></tr>`).join("")}
 function gone(){const xs=D.items.filter(x=>x.gone).sort((a,b)=>b.gone.localeCompare(a.gone));
   $("#gtab").innerHTML=`<tr><th>Auto</th><th class="r">Baujahr</th><th class="r">km</th><th class="r">letzter Preis</th><th class="r">online</th><th>weg seit</th></tr>`+
   (xs.length?xs.map(x=>{const days=Math.max(1,Math.round((Date.parse(x.gone.replace("Z",":00Z"))-Date.parse(x.first.replace("Z",":00Z")))/864e5));
@@ -175,7 +201,7 @@ function clean(d){d.items.forEach(x=>{["make","model","ver","seller","city","col
 fetch("data/listings.json?"+Date.now()).then(r=>r.json()).then(d=>{D=clean(d);const m=d.meta;
   $("#stand").textContent=`Stand: ${new Date((m.run||m.built).replace("Z",":00Z")).toLocaleString("de-DE",{dateStyle:"medium",timeStyle:"short"})} · ${m.active} aktive Inserate · ${d.items.filter(x=>x.ok&&!x.gone).length} passen zu den Kriterien`;
   $("#srcs").innerHTML=Object.values(m.status).map(s=>`<span class="pill ${s.ok?"ok":"err"}" title="${esc(s.err||"")}">${esc(s.name)}: ${s.ok?s.n+" Inserate"+(s.new?", "+s.new+" neu":""):"Fehler – zuletzt ok "+(s.last_ok?dmy(s.last_ok):"nie")}</span>`).join("");
-  const c=m.crit;$("#critx").textContent=`Barpreis bis ${eur(c.price_max)}, ab Baujahr ${c.year_min}, höchstens ${fmt(c.km_max)} km, mindestens ${c.hp_min} PS.`;
+  const c=m.crit;$("#c-price").textContent=eur(c.price_max);$("#c-year").textContent=new Date().getFullYear()-c.max_age;sites(m);
   if(!store.get("f",null)){F.price=c.price_max}bindFilters();render();market();gone()}).catch(e=>{$("#stand").textContent="Daten konnten nicht geladen werden: "+e})
 </script>
 </body>

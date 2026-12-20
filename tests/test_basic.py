@@ -43,8 +43,12 @@ def test_rules():
     assert any("PureTech" in n for n in rules.notes(p))
     k = dict(autoscout.parse_listing(AS), model="Octavia", make="Skoda")
     assert not rules.check(k, 2026)[0]
+    assert rules.check(dict(autoscout.parse_listing(AS), make="Volkswagen", model="Multivan", version="2.0 TDI"), 2026)[0]
+    assert "andere Marke" in rules.check(dict(autoscout.parse_listing(AS), make="Ford", model="Puma"), 2026)[1]
+    assert rules.check(dict(autoscout.parse_listing(AS), make="Seat", model="Arona", version="1.0 TSI 95", hp=95), 2026)[0]
+    assert "10 Jahre oder älter" in rules.check(dict(autoscout.parse_listing(AS), year=2016), 2026)[1]
     c = dict(autoscout.parse_listing(AS), version="1.0 TSI Variant", model="Golf", make="Volkswagen")
-    assert "Kombi/Langversion" in rules.check(c, 2026)[1]
+    assert any("Kombi" in w for w in rules.check(c, 2026)[1])
 
 
 def test_pipeline(tmp_path):
@@ -76,3 +80,4 @@ def test_pipeline(tmp_path):
     x0 = next(x for x in d["items"] if x["id"] == "as-0")
     assert x0["drop"] == 500 and x0["exp"] and x0["score"] is not None
     assert any(x["gone"] for x in d["items"])
+    assert any(s["name"] == "coches.net" for s in d["meta"]["sites"]) and "probe" not in d["meta"]["status"]

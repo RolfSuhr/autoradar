@@ -1,4 +1,4 @@
-"""Kriterien prüfen, Motor-Hinweise, Warnungen."""
+"""Kriterien prüfen (hart → „passt nicht“), Wünsche (weich → Hinweis), Motor-Hinweise, Warnungen."""
 import re
 from . import config as C
 
@@ -10,26 +10,29 @@ def _txt(r):
 
 
 def check(r, cy):
-    """→ (passt: bool, gründe: [str]) nach den Kriterien in config.CRIT."""
-    why, K = [], C.CRIT
-    price = r.get("cash") or r.get("price") or 0
-    if price > K["price_max"]:
-        why.append("über Budget (bar)")
-    if (r.get("year") or 0) < K["year_min"]:
-        why.append("zu alt")
-    if (r.get("km") or 0) > K["km_max"]:
-        why.append("zu viele km")
-    if r.get("hp") and r["hp"] < K["hp_min"]:
-        why.append(f"nur {r['hp']} PS")
+    """→ (passt, gründe) – nur harte Kriterien."""
+    why, K, t = [], C.CRIT, _txt(r)
+    model = (r.get("model") or "").strip()
+    if (r.get("cash") or r.get("price") or 0) > K["price_max"]:
+        why.append("über 20.000 € (bar)")
+    if (r.get("year") or 0) < cy - K["max_age"]:
+        why.append("10 Jahre oder älter")
     if (r.get("make") or "").lower() not in C.MAKES:
-        why.append("seltene Marke")
-    if C.BAD_MODELS.match((r.get("model") or "").strip()):
-        why.append("Modell passt nicht (Kastenwagen/zu lang/zu klein)")
-    elif C.BAD_VERSION.search(_txt(r)):
-        why.append("Kombi/Langversion")
-    t = _txt(r)
-    if "eléctr" in (r.get("fuel") or "").lower() or "electric" in (r.get("fuel") or "").lower():
+        why.append("andere Marke")
+    if C.BULLI.match(model):
+        pass  # Bulli erlaubt
+    elif C.BAD_MODELS.match(model):
+        why.append("Kastenwagen, zu lang oder zu klein")
+    elif C.BAD_VERSION.search(t):
+        why.append("Kombi/Langversion (über 4,50 m)")
+    if r.get("seats") and r["seats"] < K["seats_min"]:
+        why.append(f"nur {r['seats']} Sitze")
+    fuel = (r.get("fuel") or "").lower()
+    if "eléctr" in fuel or "electric" in fuel:
         why.append("Elektroauto")
+    elif C.HYBRID.search(t) or "híbr" in fuel or "hybrid" in fuel:
+        if r.get("hp") and r["hp"] < C.WEAK_HYBRID_HP:
+            why.append(f"schwacher Hybrid ({r['hp']} PS)")
     elif not C.TURBO.search(t) and C.SAUGER.search(t):
         why.append("Saugmotor")
     if r.get("reserved"):
@@ -37,8 +40,24 @@ def check(r, cy):
     return not why, why
 
 
+def wishes(r):
+    """Weiche Kriterien: nur Hinweis, kein Ausschluss."""
+    w = []
+    if r.get("eq_known") and not r.get("carplay"):
+        w.append("CarPlay/Android Auto nicht in der Ausstattung – nachfragen")
+    elif not r.get("carplay"):
+        w.append("CarPlay unbekannt – nachfragen")
+    if r.get("color") and C.DARK.search(r["color"]):
+        w.append(f"dunkle Farbe ({r['color']}) – Wunsch war hell")
+    if r.get("upholstery") and C.LEATHER.search(r["upholstery"]):
+        w.append(f"Polster: {r['upholstery']} – Wunsch war Stoff")
+    if r.get("gear") == "A":
+        w.append("Automatik: Berganfahrhilfe und manuelle Gasse/Motorbremse prüfen")
+    return w
+
+
 def notes(r):
-    """Bekannte Schwachstellen und Hinweise zum Motor."""
+    """Bekannte Schwachstellen und Kaufhinweise."""
     mk, t, y = (r.get("make") or "").lower(), _txt(r).lower(), r.get("year") or 0
     n = []
     if mk in STELLANTIS and re.search(r"puretech|1\.2 ?t|turbo 1[03]0|1\.2.*(100|110|130|136)", t) and "hybrid" not in t:

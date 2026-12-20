@@ -1,5 +1,5 @@
 """Webseite bauen: Inserate bewerten (Kriterien, Marktvergleich, Hinweise) → _site/."""
-import argparse, json, shutil, statistics
+import argparse, json, re, shutil, statistics
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,6 +20,7 @@ def _eff(r):
     r["hp"] = r.get("hp") or d.get("hp")
     r["carplay"] = bool(d.get("carplay") or r.get("carplay"))
     r["owners"], r["accident"] = d.get("owners"), d.get("accident")
+    r["seats"], r["upholstery"], r["eq_known"] = d.get("seats"), d.get("upholstery"), d.get("eq_known")
     return r
 
 
@@ -86,7 +87,8 @@ def main():
             "cond": r.get("cond"), "km": r.get("km"), "year": r.get("year"), "reg": r.get("reg"),
             "hp": r.get("hp"), "color": r.get("color"), "cp": r.get("carplay"), "city": r.get("city"),
             "seller": r.get("seller"), "priv": r.get("private"), "owners": r.get("owners"),
-            "ok": ok, "why": why, "notes": rules.notes(r), "warn": warn,
+            "ok": ok, "why": why, "wish": rules.wishes(r), "notes": rules.notes(r), "warn": warn,
+            "seats": r.get("seats"), "uph": r.get("upholstery"),
             "exp": round(exp) if exp else None, "score": score, "n": n,
             "drop": (p0 - r["price"]) if p0 and r.get("price") and p0 > r["price"] else 0,
             "hist": h[-12:], "first": r.get("first"), "seen": r.get("seen"), "gone": r.get("gone"),
@@ -102,8 +104,24 @@ def main():
            "ok": sum(1 for x in v if x["ok"])} for k, v in agg.items() if all(x["price"] for x in v)]
     mk.sort(key=lambda x: -x["n"])
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-    meta = {"built": now, "run": st.status.get("run"), "status": {k: v for k, v in st.status.items() if k != "run"},
-            "crit": C.CRIT, "n": len(res), "active": sum(1 for x in res if not x["gone"])}
+    sites = []
+    for s in C.SITES:
+        e = dict(name=s["name"], kind=s["kind"], url=s.get("url"))
+        if s.get("collect"):
+            x = st.status.get(s["collect"]) or {}
+            e.update(state="abgefragt" if x.get("ok") else "gesperrt" if "403" in str(x.get("err")) else "fehler",
+                     ts=x.get("ts"), last_ok=x.get("last_ok"), n=x.get("n") if x.get("ok") else None,
+                     note=x.get("err") or "Inserate werden gesammelt")
+        else:
+            x = (st.status.get("probe") or {}).get(s["name"]) or {}
+            e.update(state=x.get("state") or ("nicht geprüft" if not s.get("url") else "noch nicht geprüft"),
+                     ts=x.get("ts"), last_ok=x.get("last_ok"), note=x.get("note"))
+        if s.get("dealer"):
+            rx = re.compile(s["dealer"], re.I)
+            e["on_as"] = sum(1 for x in res if x["src"] == "as" and not x["gone"] and rx.search(x["seller"] or ""))
+        sites.append(e)
+    meta = {"built": now, "run": st.status.get("run"), "status": {k: v for k, v in st.status.items() if k not in ("run", "probe")},
+            "crit": C.CRIT, "sites": sites, "n": len(res), "active": sum(1 for x in res if not x["gone"])}
     (out / "data" / "listings.json").write_text(
         json.dumps({"meta": meta, "items": res, "market": mk}, ensure_ascii=False, separators=(",", ":")), "utf-8")
     for f in SITE.iterdir():

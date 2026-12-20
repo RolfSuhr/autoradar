@@ -91,7 +91,6 @@ def collect(log):
 
 
 _CASH = re.compile(r"contado[^0-9]{0,40}(\d{1,2}[.\s]?\d{3})", re.I)
-_CARPLAY = re.compile(r"car ?play|android ?auto|mirror ?link|apple", re.I)
 
 
 def parse_detail(pp, price):
@@ -108,11 +107,14 @@ def parse_detail(pp, price):
     return {
         "cash": cash, "color": v.get("bodyColor") or None,
         "hp": _num(v.get("powerInHp")) or None,
-        "carplay": bool(_CARPLAY.search(eq + " " + desc)),
+        "carplay": bool(C.CARPLAY.search(eq + " " + desc)),
         "owners": _num(v.get("noOfPreviousOwners")),
         "accident": v.get("hadAccident"),
         "gearbox": v.get("transmissionType") or None,
         "length": _num(v.get("totalLength")),
+        "seats": _num(v.get("numberOfSeats")),
+        "upholstery": v.get("upholstery") or None,
+        "eq_known": bool(v.get("equipment")),
     }
 
 

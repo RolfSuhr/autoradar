@@ -1,13 +1,13 @@
 name: Autoradar
 
 on:
-  schedule:            # alle 6 Stunden (UTC); GitHub startet oft ein paar Minuten später
-    - cron: "41 */6 * * *"
+  schedule:            # einmal täglich, 05:41 UTC (= 05:41 Kanaren im Winter); GitHub startet oft etwas später
+    - cron: "41 5 * * *"
   workflow_dispatch:
     inputs:
       details:
         description: "AutoScout24-Detailseiten in diesem Lauf (Barpreis, Farbe, CarPlay)"
-        default: "300"
+        default: "900"
       only:
         description: "nur diese Quellen (as = AutoScout24, wp = wallapop; leer = alle)"
         default: ""
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   radar:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 80
     env:
       GH_TOKEN: ${{ github.token }}
       REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
@@ -52,7 +52,7 @@ jobs:
       - name: Inserate sammeln
         run: >
           python -m autoradar.collect --store store
-          --details "${{ inputs.details || (github.event_name == 'push' && '120') || '300' }}"
+          --details "${{ inputs.details || (github.event_name == 'push' && '120') || '900' }}"
           --only "${{ inputs.only }}"
 
       - name: Webseite bauen

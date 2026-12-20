@@ -1,0 +1,28 @@
+"""Erreichbarkeit der Webseiten ohne eigenen Sammler prüfen (1 Abruf je Seite)."""
+from . import config as C
+from .net import session
+from .store import now_iso
+
+
+def classify(code, html):
+    if code in (401, 403, 429) or (code == 200 and C.BLOCK_MARKS.search(html[:200000] or "")):
+        return "gesperrt", f"HTTP {code}" + (" · Bot-Schutz" if code == 200 else "")
+    if code >= 400:
+        return "fehler", f"HTTP {code}"
+    return "erreichbar", f"HTTP {code}"
+
+
+def run(status, log):
+    res = status.setdefault("probe", {})
+    for s in C.SITES:
+        if s.get("collect") or not s.get("url"):
+            continue
+        try:
+            r = session().get(s["url"], timeout=25, allow_redirects=True)
+            state, note = classify(r.status_code, r.text)
+        except Exception as e:  # noqa: BLE001
+            state, note = "fehler", str(e)[:120]
+        prev = res.get(s["name"]) or {}
+        res[s["name"]] = dict(ts=now_iso(), state=state, note=note,
+                              last_ok=now_iso() if state == "erreichbar" else prev.get("last_ok"))
+        log(f"Prüfung {s['name']}: {state} ({note})")

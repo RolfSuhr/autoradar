@@ -1,6 +1,6 @@
 """Ein Lauf: alle Quellen abfragen, Zustand fortschreiben (neu, Preisänderung, verschwunden)."""
 import argparse, time, traceback
-from . import autoscout, wallapop, config as C
+from . import autoscout, wallapop, probe, config as C
 from .store import State, now_iso, days_since
 
 SOURCES = {"as": ("AutoScout24", autoscout.collect), "wp": ("wallapop", wallapop.collect)}
@@ -77,6 +77,11 @@ def main():
             st.status[src] = dict(prev, name=name, ok=False, ts=ts, err=str(e)[:300])
     if not a.only or "as" in a.only:
         details(st, log, a.details)
+    if not a.only:
+        try:
+            probe.run(st.status, log)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
     st.items = {k: r for k, r in st.items.items() if not r.get("gone") or days_since(r["gone"]) <= C.GONE_KEEP_DAYS}
     st.status["run"] = ts
     st.save()
