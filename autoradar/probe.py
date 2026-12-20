@@ -5,7 +5,8 @@ from .store import now_iso
 
 
 def classify(code, html):
-    if code in (401, 403, 429) or (code == 200 and C.BLOCK_MARKS.search(html[:200000] or "")):
+    # Bot-Schutz-Seiten sind klein; große Seiten mit „captcha“ (z. B. reCAPTCHA im Kontaktformular) sind normal
+    if code in (401, 403, 429) or (code == 200 and len(html) < 30000 and C.BLOCK_MARKS.search(html or "")):
         return "gesperrt", f"HTTP {code}" + (" · Bot-Schutz" if code == 200 else "")
     if code >= 400:
         return "fehler", f"HTTP {code}"

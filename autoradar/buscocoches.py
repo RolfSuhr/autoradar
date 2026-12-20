@@ -16,7 +16,13 @@ def _n(s):
     return int(d) if d else None
 
 
+def _dq(html):
+    """Attribute mit einfachen Anführungszeichen → doppelte (die Seite liefert class='…')."""
+    return re.sub(r"=\'([^\'<>]*)\'", r'="\1"', html)
+
+
 def parse_card(c):
+    c = _dq(c)
     href = re.search(r'href="(/[^"]+ref(\d+)\.html)"', c)
     title = re.search(r'vehiclesItemBrandModelVersion"><b>([^<]+)</b>([^<]*)<', c)
     vals = re.findall(r'class="vehiclesItemValues">(.*?)</div>', c, re.S)
@@ -47,7 +53,7 @@ def collect(log):
     for path in PAGES:
         p = 1
         while p <= 60:
-            html = get(f"{BASE}{path}" + (f"?cp={p}" if p > 1 else "")).text
+            html = _dq(get(f"{BASE}{path}" + (f"?cp={p}" if p > 1 else "")).text)
             cards = _CARD.findall(html)
             if not cards:
                 break

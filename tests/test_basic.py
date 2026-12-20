@@ -57,9 +57,11 @@ def test_new_sources():
     c = cochescom.parse_item(CC)
     assert c["cash"] == 28990 and c["price"] == 26490 and c["cond"] and c["gear"] == "A" and c["island"] == "Teneriffa"
     assert c["reg"] == "05/2025" and c["seats"] == 5
-    b = buscocoches.parse_card(BC)
+    b = buscocoches.parse_card(BC.replace('"', "'"))
     assert b["cash"] == 15985 and b["price"] == 14985 and b["km"] == 95303 and b["year"] == 2021 and b["hp"] == 110
     assert b["reg"] == "07/2021" and b["make"] == "Volkswagen"
+    cards = buscocoches._CARD.findall(buscocoches._dq("<div class='vehiclesItemWrapper'>" + BC.replace('"', "'")))
+    assert len(cards) == 1
     cash, flags = rules.scan_text("Coche procedente de alquiler. Precio al contado 12.500€", 11500)
     assert cash == 12500 and any("Mietwagen" in f for f in flags)
     w = rules.warnings({"year": 2025, "km": 90000}, 2026)
