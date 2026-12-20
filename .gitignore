@@ -1,0 +1,5 @@
+__pycache__/
+store/
+_site/
+*.pyc
+.pytest_cache/
