@@ -1,0 +1,151 @@
+{
+ "as": {
+  "name": "AutoScout24",
+  "ok": true,
+  "ts": "2026-12-26T11:54Z",
+  "n": 5467,
+  "new": 4,
+  "chg": 21,
+  "gone": 4,
+  "err": null,
+  "last_ok": "2026-12-26T11:54Z"
+ },
+ "wp": {
+  "name": "wallapop",
+  "ok": false,
+  "ts": "2026-12-26T11:54Z",
+  "n": 1090,
+  "new": 5,
+  "chg": 2,
+  "gone": 7,
+  "err": "HTTP Error 403: ",
+  "last_ok": "2026-12-25T12:34Z"
+ },
+ "run": "2026-12-26T11:54Z",
+ "probe": {
+  "coches.net": {
+   "ts": "2026-12-20T20:31Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-20T20:31Z"
+  },
+  "milanuncios": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "gesperrt",
+   "note": "HTTP 403",
+   "last_ok": null
+  },
+  "autocasion": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "gesperrt",
+   "note": "HTTP 403",
+   "last_ok": null
+  },
+  "coches.com": {
+   "ts": "2026-12-20T20:32Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-20T20:32Z"
+  },
+  "motor.es": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-26T12:13Z"
+  },
+  "Orvecame": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-26T12:13Z"
+  },
+  "Domingo Alonso": {
+   "ts": "2026-12-20T20:32Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-20T20:32Z"
+  },
+  "Miguel León": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-26T12:13Z"
+  },
+  "Hyundai Canarias": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-26T12:13Z"
+  },
+  "Kia Canarias": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-26T12:13Z"
+  },
+  "Flexicar": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-26T12:13Z"
+  },
+  "OcasionPlus": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-26T12:13Z"
+  },
+  "Domingo Alonso Ocasión": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-26T12:13Z"
+  },
+  "Autos Roso": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-26T12:13Z"
+  },
+  "GTCars Canarias": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-26T12:13Z"
+  },
+  "AboutCars": {
+   "ts": "2026-12-26T12:13Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-26T12:13Z"
+  }
+ },
+ "cn": {
+  "name": "coches.net",
+  "ok": false,
+  "ts": "2026-12-26T11:54Z",
+  "err": "keine Ergebnisdaten (blockiert oder Format geändert)"
+ },
+ "cc": {
+  "name": "coches.com",
+  "ok": true,
+  "ts": "2026-12-26T11:54Z",
+  "n": 1235,
+  "new": 1,
+  "chg": 0,
+  "gone": 1,
+  "err": null,
+  "last_ok": "2026-12-26T11:54Z"
+ },
+ "bc": {
+  "name": "buscocoches",
+  "ok": true,
+  "ts": "2026-12-26T11:54Z",
+  "n": 282,
+  "new": 0,
+  "chg": 0,
+  "gone": 0,
+  "err": null,
+  "last_ok": "2026-12-26T11:54Z"
+ }
+}
