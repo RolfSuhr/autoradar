@@ -1,5 +1,6 @@
 """wallapop: Such-Schnittstelle der Webseite (viele Privatangebote), alle Inseln."""
 import re, time
+from datetime import datetime, timezone
 from . import config as C, rules
 from .net import get
 
@@ -36,6 +37,8 @@ def parse_item(it):
         "city": loc.get("city") or "", "zip": z, "island": C.island(z),
         "lat": loc.get("latitude"), "lon": loc.get("longitude"),
         "seller": "wallapop", "private": None, "img": img,
+        "listed": datetime.fromtimestamp(it["created_at"] / 1000, timezone.utc).strftime("%Y-%m-%d")
+        if it.get("created_at") else None,
         "carplay": bool(C.CARPLAY.search(desc)),
         "reserved": bool((it.get("reserved") or {}).get("flag")),
         "dealer_hint": bool(re.search(r"financ|garant[ií]a de \d+|concesionario|IGIC incluido", desc, re.I)),

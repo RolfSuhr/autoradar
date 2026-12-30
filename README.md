@@ -14,8 +14,23 @@ Sammelt einmal täglich die Auto-Inserate der Kanaren (Provinz 35 und 38) und ze
 - **Neu und Preissenkungen:** jedes Inserat mit erstem Auftauchen und Preisverlauf.
 - **Warnungen:** Ex-Mietwagen („procedente de alquiler“, „rent a car“), Unfall, Motortausch, ohne ITV, Defekt, Embargo, Import, Taxi/VTC sowie auffällige km/Baujahr-Kombinationen.
 - **Motor-Hinweise:** 1.2 PureTech (Zahnriemen in Öl), 1.5 BlueHDi (Steuerkette, Sonderkulanz), 1.2 TCe (Ölverbrauch), trockenes DSG7, Plug-in-Hybride, Privatkauf (+5,5 % ITP).
-- **Merken/Ausblenden:** im eigenen Browser gespeichert.
+- **Merken/Ausblenden:** im eigenen Browser gespeichert; gemerkte Autos bleiben als „nicht mehr online“ sichtbar.
+- **Eigene Kriterien:** Preis, Baujahr, Sitze, Marken und Ausschlüsse im Reiter *Kriterien* einstellbar; Filter und Kriterien stehen im Link (teilbar).
 - **Marktübersicht** je Modell und **Verkauft** (verschwundene Inserate der letzten 60 Tage).
+
+## Benachrichtigung
+
+- **RSS-Feed:** https://rolfsuhr.github.io/autoradar/feed.xml – neue passende Autos und Preissenkungen der letzten 7 Tage (Standard-Kriterien).
+- **Telegram (optional):** Bot bei @BotFather anlegen, Token und eigene Chat-ID als Repo-Secrets `TELEGRAM_TOKEN` und `TELEGRAM_CHAT_ID` speichern (Settings → Secrets and variables → Actions). Dann kommt nach jedem täglichen Lauf eine Nachricht.
+
+## Datenqualität
+
+- **Dubletten:** portalübergreifend (km ±500, Preis ±8 %) und im selben Portal (Filialen eines Händlers: km ±100, Preis ±2 %, gleicher Händler) gebündelt.
+- **Verschwunden/verkauft:** erst nach 3 verpassten Läufen; wieder eingestellte Inserate (neue ID, gleiches Auto beim gleichen Händler) übernehmen Erstfund und Preisverlauf des alten Eintrags (`collect.relink`).
+- **Sitze:** 2–3 Sitze aus Händler-Feeds gelten als Datenfehler (Domingo Alonso meldet 2 für normale Fünfsitzer).
+- **Getriebe:** DSG/EDC/CVT/EAT im Namen und Vollhybride → Automatik.
+- **Namen:** Marken und Modelle vereinheitlicht (Citroën/CITROEN, i20/I20, „CITROEN BERLINGO“ → Citroën Berlingo).
+- **Deal-Wert:** auf den Barpreis (bekannt oder geschätzt: Werbepreis + üblicher Aufschlag des Händlers). Marktwert = Modell-Niveau + Wertverlustkurve nach Alter und km (gemeinsam geschätzt, große Modelle mit eigener Kurve). Autos mit Warnung stehen in der Deal-Sortierung hinten.
 
 ## Wie es funktioniert
 

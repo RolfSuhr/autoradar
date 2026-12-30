@@ -33,7 +33,7 @@ def parse_item(it):
         "city": loc.get("cityLiteral") or "", "zip": "", "prov": prov,
         "island": C.island_by_city(loc.get("cityLiteral"), prov),
         "seller": "Händler" if prof else "Privat", "private": not prof,
-        "img": it.get("img"), "reserved": bool(it.get("hasReservation")),
+        "img": it.get("img"), "listed": (it.get("creationDate") or "")[:10] or None, "reserved": bool(it.get("hasReservation")),
     }
 
 

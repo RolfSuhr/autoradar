@@ -47,7 +47,7 @@ def parse_item(it):
         "length": ms.get("bodyLength") or None,
         "city": (shops[0].get("city") if shops else "") or "", "zip": "", "prov": prov,
         "island": C.island_by_city(shops[0].get("city") if shops else "", prov), "seller": (it.get("dealer") or {}).get("name") or "Händler", "private": False,
-        "img": it.get("image"),
+        "img": it.get("image"), "listed": (it.get("createdAt") or "")[:10] or None,
     }
 
 

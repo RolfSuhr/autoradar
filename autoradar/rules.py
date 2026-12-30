@@ -26,34 +26,66 @@ def _txt(r):
     return f"{r.get('model','')} {r.get('version','')}"
 
 
-def check(r, cy):
-    """→ (passt, gründe) – nur harte Kriterien."""
-    why, K, t = [], C.CRIT, _txt(r)
+# Strukturelle Ausschlussgründe (fest); Preis, Baujahr, Marke und Sitze stellt die Webseite ein
+FAIL_TEXT = {
+    "price": "über Budget (bar)", "age": "zu alt", "brand": "andere Marke", "seats": "zu wenige Sitze",
+    "body": "Kastenwagen, zu lang oder zu klein", "kombi": "Kombi/Langversion (über 4,50 m)",
+    "ev": "Elektroauto", "sauger": "Saugmotor", "weakhybrid": "schwacher Hybrid", "reserved": "reserviert",
+}
+AUTO = re.compile(r"\b(dsg\d?|s-?tronic|edc|cvt|e-?cvt|dct|eat\d?|at\d|aut\.?|autom[aá]tic[oa]?|automatic|tiptronic|"
+                  r"steptronic|powershift|ivt|amt|ecvt|e-?shift)\b", re.I)
+FULL_HYBRID = re.compile(r"\b(\d{3}h|e:hev|i-mmd|hev|phev|plug-?in|e-?hybrid|full hybrid|e-?tech (full )?h[ií]brid|"
+                         r"e-?tech 1[45]\d|h[ií]brido enchufable)\b", re.I)
+
+
+def clean_seats(seats):
+    """AutoScout-Feeds mancher Händler melden 2 (oder 3) Sitze für normale Fünfsitzer → als unbekannt werten."""
+    return seats if seats and seats >= 4 else None
+
+
+def infer_gear(r):
+    """Getriebe aus der Versionsbezeichnung (DSG, EDC, CVT …); Vollhybride sind immer Automatik."""
+    t = _txt(r)
+    if AUTO.search(t) or (FULL_HYBRID.search(t) and not re.search(r"mhev|mild", t, re.I)):
+        return "A"
+    return r.get("gear")
+
+
+def fails(r):
+    """Feste Ausschlussgründe als Codes (siehe FAIL_TEXT)."""
+    f, t = [], _txt(r)
     model = (r.get("model") or "").strip()
-    if (r.get("cash") or r.get("price") or 0) > K["price_max"]:
-        why.append("über 20.000 € (bar)")
-    if (r.get("year") or 0) < cy - K["max_age"]:
-        why.append("10 Jahre oder älter")
-    if (r.get("make") or "").lower() not in C.MAKES:
-        why.append("andere Marke")
     if C.BULLI.match(model):
         pass  # Bulli erlaubt
     elif C.BAD_MODELS.match(model):
-        why.append("Kastenwagen, zu lang oder zu klein")
+        f.append("body")
     elif C.BAD_VERSION.search(t):
-        why.append("Kombi/Langversion (über 4,50 m)")
-    if r.get("seats") and r["seats"] < K["seats_min"]:
-        why.append(f"nur {r['seats']} Sitze")
+        f.append("kombi")
     fuel = (r.get("fuel") or "").lower()
     if "eléctr" in fuel or "electric" in fuel:
-        why.append("Elektroauto")
+        f.append("ev")
     elif C.HYBRID.search(t) or "híbr" in fuel or "hybrid" in fuel:
         if r.get("hp") and r["hp"] < C.WEAK_HYBRID_HP:
-            why.append(f"schwacher Hybrid ({r['hp']} PS)")
-    elif not C.TURBO.search(t) and C.SAUGER.search(t):
-        why.append("Saugmotor")
+            f.append("weakhybrid")
+    elif (not C.TURBO.search(t) and C.SAUGER.search(t)) or \
+            (re.search(r"puretech", t, re.I) and r.get("hp") and r["hp"] < 90):  # PureTech 68–83 PS ohne Turbo
+        f.append("sauger")
     if r.get("reserved"):
-        why.append("reserviert")
+        f.append("reserved")
+    return f
+
+
+def check(r, cy, price=None):
+    """Standard-Kriterien → (passt, codes). price = Barpreis (bekannt oder geschätzt)."""
+    K, why = C.CRIT, fails(r)
+    if (price or r.get("cash") or r.get("price") or 0) > K["price_max"]:
+        why.insert(0, "price")
+    if (r.get("year") or 0) < cy - K["max_age"]:
+        why.insert(0, "age")
+    if (r.get("make") or "").lower() not in C.MAKES:
+        why.append("brand")
+    if r.get("seats") and r["seats"] < K["seats_min"]:
+        why.append("seats")
     return not why, why
 
 

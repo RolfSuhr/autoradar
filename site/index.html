@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Autoradar Gran Canaria</title>
+<title>Autoradar Kanaren</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/rss+xml" title="Autoradar: neue Treffer und Preissenkungen" href="feed.xml">
 <style>
 :root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mute:#6b6a64;--line:#e4e2db;--acc:#0b6e4f;--acc2:#e8f3ee;--warn:#9a3b00;--warnbg:#fff1e6;--bad:#8a1c1c;--chip:#efede7;--new:#1f4fd1}
 @media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1e1e1c;--ink:#ecebe6;--mute:#9b998f;--line:#33322e;--acc:#4fc79a;--acc2:#16302a;--warn:#ffb27a;--warnbg:#3a2415;--bad:#ff8c8c;--chip:#2a2926;--new:#8fb0ff}}
 *{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--acc)}
 header{padding:18px 20px 8px;max-width:1280px;margin:auto}h1{margin:0;font-size:24px;letter-spacing:-.3px}
 .sub{color:var(--mute);font-size:13px;margin-top:4px}.src{display:inline-flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .pill{background:var(--chip);border-radius:99px;padding:2px 10px;font-size:12px}.pill.ok::before{content:"● ";color:var(--acc)}.pill.err::before{content:"● ";color:var(--bad)}
@@ -22,7 +25,7 @@ main{max-width:1280px;margin:auto;padding:14px 20px 60px}
 .bar{display:flex;justify-content:space-between;align-items:center;margin:12px 2px;color:var(--mute);font-size:13px;gap:8px;flex-wrap:wrap}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
-.card.no{opacity:.72}.img{aspect-ratio:16/9;background:var(--chip) center/cover no-repeat;position:relative}
+.card.no{opacity:.72}.card.off{opacity:.6;filter:grayscale(.7)}.img{aspect-ratio:16/9;background:var(--chip) center/cover no-repeat;position:relative}
 .badges{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap}
 .b{font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff}
 .b.deal{background:var(--acc);color:#fff}.b.new{background:var(--new);color:#fff}.b.drop{background:#b35c00;color:#fff}.b.w{background:#8a1c1c}
@@ -33,17 +36,19 @@ main{max-width:1280px;margin:auto;padding:14px 20px 60px}
 .mkt{font-size:12.5px}.mkt.g{color:var(--acc)}.mkt.r{color:var(--mute)}
 ul.n{margin:0;padding-left:16px;font-size:12.5px;color:var(--mute)}ul.n li.w{color:var(--warn)}ul.n li.x{color:var(--bad)}
 .foot{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:6px;font-size:12px;color:var(--mute);gap:6px}
-.foot a{color:var(--acc);font-weight:600;text-decoration:none}.ic{background:none;border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer;color:var(--ink);font:inherit;font-size:13px}
+.foot a{font-weight:600;text-decoration:none}.ic{background:none;border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer;color:var(--ink);font:inherit;font-size:13px}
 .ic.on{background:var(--acc2);border-color:var(--acc)}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px}
 th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{background:var(--chip);cursor:pointer;font-weight:600}td.r,th.r{text-align:right}
 .more{display:block;margin:18px auto;padding:9px 18px}.empty{padding:40px;text-align:center;color:var(--mute)}
-.prose{max-width:760px}details.fw>summary{cursor:pointer;font-weight:600;padding:8px 2px;list-style:none}details.fw>summary::before{content:'▸ '}details.fw[open]>summary::before{content:'▾ '}.prose h3{margin:22px 0 6px}.hidden{display:none}
+.prose{max-width:820px}details.fw>summary{cursor:pointer;font-weight:600;padding:8px 2px;list-style:none}details.fw>summary::before{content:'▸ '}details.fw[open]>summary::before{content:'▾ '}.prose h3{margin:22px 0 6px}.hidden{display:none}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px;margin:6px 0}.kgrid label{font-size:13.5px}
+h2{font-size:17px;margin:26px 0 8px}
 </style>
 </head>
 <body>
 <header>
-  <h1>Autoradar Gran Canaria</h1>
+  <h1>Autoradar Kanaren</h1>
   <div class="sub" id="stand">Lade Daten …</div>
   <div class="src" id="srcs"></div>
 </header>
@@ -60,8 +65,6 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{ba
   <details class="fw" id="fw" open><summary>Filter</summary>
   <div class="filters">
     <label>Suche<input id="f-q" placeholder="z. B. Duster, T-Roc"></label>
-    <label>Max. Preis (bar) €<input id="f-price" type="number" step="500"></label>
-    <label>Baujahr ab<input id="f-year" type="number"></label>
     <label>Max. km<input id="f-km" type="number" step="5000"></label>
     <label>PS ab<input id="f-hp" type="number" step="10"></label>
     <label>Getriebe<select id="f-gear"><option value="">alle</option><option value="M">Manuell</option><option value="A">Automatik</option></select></label>
@@ -69,9 +72,9 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{ba
     <label>Insel<select id="f-isl"><option value="">alle Kanaren</option></select></label>
     <label>Quelle<select id="f-src"><option value="">alle</option><option value="as">AutoScout24</option><option value="cn">coches.net</option><option value="cc">coches.com</option><option value="bc">buscocoches</option><option value="wp">wallapop</option></select></label>
     <label>Verkäufer<select id="f-sel"><option value="">alle</option><option value="d">Händler</option><option value="p">Privat</option></select></label>
-    <label>Sortierung<select id="f-sort"><option value="deal">Bester Deal</option><option value="price">Preis ↑</option><option value="new">Neueste</option><option value="km">km ↑</option><option value="year">Baujahr ↓</option></select></label>
+    <label>Sortierung<select id="f-sort"><option value="deal">Bester Deal</option><option value="price">Barpreis ↑</option><option value="new">Neueste</option><option value="km">km ↑</option><option value="year">Baujahr ↓</option></select></label>
     <div class="checks">
-      <label><input type="checkbox" id="f-ok"> nur passende (Kriterien)</label>
+      <label><input type="checkbox" id="f-ok"> nur passende (siehe Kriterien)</label>
       <label><input type="checkbox" id="f-new"> nur neu (3 Tage)</label>
       <label><input type="checkbox" id="f-drop"> nur Preissenkungen</label>
       <label><input type="checkbox" id="f-cp"> CarPlay erwähnt</label>
@@ -81,54 +84,72 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{ba
     </div>
   </div>
   </details>
-  <div class="bar"><span id="count"></span><button class="ic" id="reset">Filter zurücksetzen</button></div>
+  <div class="bar"><span id="count"></span><span><button class="ic" id="share">Link zu dieser Suche kopieren</button> <button class="ic" id="reset">Filter zurücksetzen</button></span></div>
   <div class="grid" id="grid"></div>
   <button class="ic more hidden" id="more">Mehr anzeigen</button>
+  <div id="offwrap" class="hidden"><h2>Gemerkt, aber nicht mehr online</h2><div class="grid" id="offgrid"></div></div>
 </section>
 <section id="tab-market" class="hidden">
-  <p class="sub">Alle aktiven Inserate je Modell. Klick auf eine Spalte sortiert, Klick auf ein Modell zeigt dessen Angebote.</p>
+  <p class="sub">Aktive Autos je Modell (doppelte Inserate gebündelt), Preise bar bzw. geschätzt bar. Klick auf eine Spalte sortiert, Klick auf ein Modell zeigt dessen Angebote.</p>
   <table id="mtab"></table>
 </section>
 <section id="tab-gone" class="hidden">
-  <p class="sub">Inserate, die in den letzten 60 Tagen verschwunden sind – meist verkauft. Zeigt, was wirklich weggeht und zu welchem Preis.</p>
-  <table id="gtab"></table>
+  <p class="sub">Inserate, die in drei Läufen hintereinander gefehlt haben (letzte 60 Tage) – meist verkauft. Wieder eingestellte Autos mit neuer Inserats-Nummer werden ihrem alten Eintrag zugeordnet und stehen hier nicht.</p>
+  <table id="gtab"><tr><td class="empty">Lade …</td></tr></table>
+  <button class="ic more hidden" id="gmore">Mehr anzeigen</button>
 </section>
 <section id="tab-crit" class="hidden prose">
-  <h3>Muss (sonst „passt nicht“)</h3>
+  <h3>Deine Kriterien</h3>
+  <p class="sub">Bestimmen, was „passt“. Gespeichert in deinem Browser und im Link zur Suche enthalten – so kann jeder seine eigenen einstellen.</p>
+  <div class="filters">
+    <label>Max. Barpreis €<input id="k-price" type="number" step="500"></label>
+    <label>Baujahr ab<input id="k-year" type="number"></label>
+    <label>Sitze mindestens<input id="k-seats" type="number" min="2" max="9"></label>
+  </div>
+  <h3>Marken</h3>
+  <div class="kgrid" id="k-makes"></div>
+  <p><button class="ic" id="k-all">alle</button> <button class="ic" id="k-none">keine</button></p>
+  <h3>Ausschließen</h3>
+  <div class="kgrid" id="k-codes"></div>
+  <p><button class="ic" id="k-reset">Auf Standard zurücksetzen</button></p>
+  <h3>Standard (Absprache)</h3>
   <ul>
-    <li><b>Preis:</b> bar bis <span id="c-price"></span> (steht kein Barpreis im Inserat, zählt der Werbepreis)</li>
+    <li><b>Preis:</b> bar bis <span id="c-price"></span> – ist kein Barpreis bekannt, wird er aus dem Finanzierungspreis geschätzt</li>
     <li><b>Alter:</b> unter 10 Jahre, also ab Baujahr <span id="c-year"></span> – ITV dann nur alle 2 Jahre</li>
-    <li><b>Platz:</b> mindestens 5 Sitze, höchstens ca. 4,50 m lang, keine Kastenwagen oder Hochdachkombis, keine Kombis/Langversionen. Ausnahme: <b>Bulli</b> (Multivan, California, Caravelle) ist erlaubt</li>
-    <li><b>Motor:</b> Turbo (Benzin oder Diesel) oder kräftiger Hybrid – keine schwachen Saugmotoren, keine reinen Elektroautos</li>
-    <li><b>Marke:</b> gängig – VW, Seat/Cupra, Skoda, Hyundai, Kia, Toyota, Renault, Peugeot, dazu Dacia und Honda</li>
-    <li><b>Kanaren:</b> nur Provinz 35 (Las Palmas) und 38 (Santa Cruz de Tenerife) – streng nach Postleitzahl bzw. Provinz-ID des Portals. „importiert“ im Text wird gewarnt (IGIC/Zulassung prüfen)</li>
+    <li><b>Platz:</b> mindestens 5 Sitze, höchstens ca. 4,50 m lang, keine Kastenwagen oder Hochdachkombis, keine Kombis/Langversionen. Ausnahme: <b>Bulli</b> (Multivan, California, Caravelle) ist erlaubt. „2 Sitze“ in manchen Händler-Feeds ist ein Datenfehler und wird ignoriert.</li>
+    <li><b>Motor:</b> Turbo (Benzin oder Diesel) oder kräftiger Hybrid – keine schwachen Saugmotoren (auch PureTech 68–83 PS ohne Turbo), keine reinen Elektroautos</li>
+    <li><b>Marke:</b> VW, Seat/Cupra, Skoda, Hyundai, Kia, Toyota, Renault, Peugeot, dazu Dacia und Honda</li>
+    <li><b>Kanaren:</b> nur Provinz 35 (Las Palmas) und 38 (Santa Cruz de Tenerife)</li>
   </ul>
   <h3>Wunsch (Hinweis am Inserat, kein Ausschluss)</h3>
   <ul>
     <li><b>Apple CarPlay oder Android Auto</b> – erkannt aus Ausstattung und Beschreibung; fehlt die Angabe, nachfragen</li>
     <li><b>Helle Außenfarbe</b>, keine abblätternde Klarlacklackierung (laca quemada) – Lack nur vor Ort prüfbar</li>
     <li><b>Stoffsitze</b> statt Vollleder, starke Klimaautomatik, ab Werk getönte Scheiben</li>
-    <li><b>Automatik:</b> Berganfahrhilfe und manuelle Gasse bzw. gute Motorbremse; Schalter mit Berganfahrhilfe</li>
-    <li><b>Schlafen (Bonus):</b> Liegefläche 1,80–1,90 m mit umgeklappter Rückbank, ideal verschiebbare Rückbank, doppelter Ladeboden oder umklappbarer Beifahrersitz</li>
+    <li><b>Automatik:</b> Berganfahrhilfe und manuelle Gasse bzw. gute Motorbremse</li>
+    <li><b>Schlafen (Bonus):</b> Liegefläche 1,80–1,90 m mit umgeklappter Rückbank</li>
   </ul>
-  <p class="sub">Kilometerstand und PS sind keine festen Kriterien – dafür gibt es die Filter unter „Angebote“.</p>
 </section>
 <section id="tab-sites" class="hidden">
   <p class="sub" id="sites-sub"></p>
   <table id="stab"></table>
-  <p class="sub">„abgefragt“ = Inserate werden gesammelt · „erreichbar“ = Seite antwortet, aber noch kein Sammler gebaut · „gesperrt“ = Seite blockiert automatische Abrufe von GitHub · Händler, die auf AutoScout24 inserieren, sind über AutoScout24 schon abgedeckt.</p>
+  <p class="sub">„abgefragt“ = Inserate werden gesammelt · „erreichbar“ = Seite antwortet, aber noch kein Sammler · „gesperrt“ = Seite blockiert automatische Abrufe von GitHub · Händler, die auf den Portalen inserieren, sind darüber abgedeckt (Spalte Inserate).</p>
 </section>
 <section id="tab-about" class="hidden prose">
   <h3>Was die Seite macht</h3>
-  <p>Sammelt einmal täglich die Auto-Inserate der Kanaren bis 20.000 € und höchstens 9 Jahre alt – streng nach den Provinzen 35 (Las Palmas: Gran Canaria, Lanzarote, Fuerteventura) und 38 (Santa Cruz de Tenerife: Teneriffa, La Palma, La Gomera, El Hierro). Welche Webseiten abgefragt werden können, steht unter <b>Quellen</b>, die Kriterien unter <b>Kriterien</b>.</p>
+  <p>Sammelt einmal täglich die Auto-Inserate der Kanaren bis 20.000 € und höchstens 9 Jahre alt – streng nach den Provinzen 35 (Las Palmas: Gran Canaria, Lanzarote, Fuerteventura) und 38 (Santa Cruz de Tenerife: Teneriffa, La Palma, La Gomera, El Hierro).</p>
+  <h3>Benachrichtigung</h3>
+  <p>Neue passende Autos und Preissenkungen der letzten 7 Tage gibt es als <a href="feed.xml">RSS-Feed</a> – in einer Feed-App (z. B. Feedly, Inoreader, NetNewsWire) abonnieren, dann kommt eine Meldung, ohne täglich nachzusehen. Der Feed nutzt die Standard-Kriterien.</p>
   <h3>Doppelte Inserate</h3>
-  <p>Viele Händler inserieren auf mehreren Portalen. Gleiche Marke, Modell, Baujahr, km (±500) und Preis (±8 %) werden zu einem Eintrag zusammengefasst – bevorzugt der mit Barpreis. Die anderen stehen unter „Auch auf“.</p>
+  <p>Dasselbe Auto steht oft mehrfach da: auf mehreren Portalen (gleiche Marke, Modell, Baujahr, km ±500, Preis ±8 %) oder im selben Portal bei Filialen eines Händlers (km ±100, Preis ±2 %, gleicher Händler). Das wird zu einem Eintrag gebündelt – bevorzugt der mit Barpreis –, die anderen stehen unter „Auch auf“.</p>
+  <h3>Neu, verkauft, wieder eingestellt</h3>
+  <p>Ein Inserat gilt erst als verschwunden, wenn es in drei Läufen hintereinander fehlt. Taucht dasselbe Auto beim selben Händler unter neuer Inserats-Nummer wieder auf (km ±300, Preis ±10 %), übernimmt es den alten Eintrag mit Erstfund und Preisverlauf – es ist dann weder „neu“ noch „verkauft“. „online seit“ ist das Inseratsdatum des Portals (wo bekannt), sonst steht da, seit wann der Radar es kennt.</p>
   <h3>Warnungen</h3>
-  <p>Der Inseratstext wird nach Begriffen wie <i>procedente de alquiler</i>, <i>ex-alquiler</i>, <i>rent a car</i> (Ex-Mietwagen), <i>siniestro/accidentado</i>, <i>motor cambiado</i>, <i>sin ITV</i>, <i>avería</i>, <i>embargo</i>, <i>importado</i> und <i>taxi/VTC</i> durchsucht. Dazu auffällige Kombinationen aus Baujahr und km: über 35.000 km pro Jahr, fast neues Auto mit vielen km, altes Auto mit sehr wenigen km. Den Text liefern AutoScout24 und wallapop; bei den anderen Portalen nur Titel und Daten.</p>
+  <p>Der Inseratstext wird nach Begriffen wie <i>procedente de alquiler</i>, <i>ex-alquiler</i>, <i>rent a car</i> (Ex-Mietwagen), <i>siniestro/accidentado</i>, <i>motor cambiado</i>, <i>sin ITV</i>, <i>avería</i>, <i>embargo</i>, <i>importado</i> und <i>taxi/VTC</i> durchsucht. Dazu auffällige Kombinationen aus Baujahr und km. Autos mit Warnung stehen in der Deal-Sortierung hinten.</p>
   <h3>Bester Deal</h3>
-  <p>Je Modell wird aus allen Inseraten (auch verkauften) ein erwarteter Preis nach Baujahr und Kilometern berechnet. „12 % unter Markt“ heißt: so viel günstiger als ein vergleichbares Auto. Grundlage ist der Werbepreis, damit alle Inserate vergleichbar sind. Sehr viel günstiger (über 35 %) wird als verdächtig markiert.</p>
+  <p>Grundlage ist der <b>Barpreis</b>. Der erwartete Preis kommt aus allen Inseraten (auch verkauften): ein Preisniveau je Modell plus eine Wertverlustkurve nach Alter und km – gemeinsam über alle Modelle geschätzt, Modelle mit vielen Inseraten bekommen ihre eigene Kurve. „12 % unter Markt“ heißt: so viel günstiger als ein vergleichbares Auto gleichen Alters und km-Stands. Über 35 % darunter wird als verdächtig markiert.</p>
   <h3>Barpreis</h3>
-  <p>Viele Händler werben mit einem Preis, der nur mit Finanzierung gilt. Der Barpreis wird immer gesucht: bei coches.com und buscocoches steht er getrennt („al contado“ / „PVP contado“), bei AutoScout24 und wallapop wird der Text nach „precio al contado“, „pago al contado“, „sin financiar“ u. ä. durchsucht. Steht dasselbe Auto auf mehreren Portalen, wird der Barpreis von dort übernommen. Sonst immer nachfragen: <i>„precio final al contado, sin financiación y sin entrega de vehículo, con todos los gastos incluidos“</i>.</p>
+  <p>Viele Händler werben mit einem Preis, der nur mit Finanzierung gilt. Der Barpreis kommt aus den Feldern von coches.com und buscocoches, aus dem Text („precio al contado“, „sin financiar“ …) oder vom selben Auto auf einem anderen Portal. Fehlt er, wird er geschätzt: Werbepreis plus der übliche Aufschlag dieses Händlers (oder der Median aller Händler, <span id="sur"></span>). Immer nachfragen: <i>„precio final al contado, sin financiación y sin entrega de vehículo, con todos los gastos incluidos“</i>.</p>
   <h3>Privatkauf</h3>
   <p>Beim Kauf von privat fallen 5,5 % ITP an (Modelo 620, innerhalb von 30 Werktagen). Beim Händler ist die IGIC (7 %) im Preis.</p>
   <h3>Grenzen</h3>
@@ -138,81 +159,139 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{ba
 <script>
 const $=s=>document.querySelector(s),fmt=n=>n==null?"–":Math.round(n).toLocaleString("de-DE"),eur=n=>n==null?"–":fmt(n)+" €";
 const store={get(k,d){try{return JSON.parse(localStorage.getItem("ar_"+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem("ar_"+k,JSON.stringify(v))}catch(e){}}};
-let D=null,FAV=new Set(store.get("fav",[])),HID=new Set(store.get("hid",[])),shown=60;
+const esc=s=>s==null?s:String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl=u=>typeof u==="string"&&/^https:\/\/[^\s"'<>]+$/.test(u)?u:null;
 const SRC={as:"AutoScout24",cn:"coches.net",cc:"coches.com",bc:"buscocoches",wp:"wallapop"};
-const DEF={q:"",price:"",year:"",km:"",hp:"",gear:"",fuel:"",isl:"",src:"",sel:"",sort:"deal",ok:true,new:false,drop:false,cp:false,fav:false,hid:false,warn:false};
-let F=Object.assign({},DEF,store.get("f",{}));
-const ids=Object.keys(DEF);
-if(matchMedia("(max-width:700px)").matches)$("#fw").open=false;
-function bindFilters(){ids.forEach(k=>{const el=$("#f-"+k);if(!el)return;if(el.type==="checkbox")el.checked=!!F[k];else el.value=F[k]??"";
-  el.addEventListener(el.type==="checkbox"||el.tagName==="SELECT"?"change":"input",()=>{F[k]=el.type==="checkbox"?el.checked:el.value;store.set("f",F);shown=60;render()})})}
-$("#reset").onclick=()=>{F=Object.assign({},DEF);store.set("f",F);ids.forEach(k=>{const el=$("#f-"+k);if(el){if(el.type==="checkbox")el.checked=!!F[k];else el.value=F[k]}});render()};
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-function tab(t){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));["list","market","gone","crit","sites","about"].forEach(x=>$("#tab-"+x).classList.toggle("hidden",x!==t))}
-const ago=ts=>{if(!ts)return"";const d=(Date.now()-Date.parse(ts.replace("Z",":00Z")))/864e5;return d<1?"heute":d<2?"gestern":"vor "+Math.floor(d)+" Tagen"};
-const dmy=ts=>ts?new Date(ts.length>10?ts.replace("Z",":00Z"):ts).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"}):"";
-const eff=x=>x.cash||x.price;
+const T=ts=>Date.parse(ts.length>10?ts.replace(/Z$/,":00Z"):ts);
+const days=ts=>ts?(Date.now()-T(ts))/864e5:1e9;
+const dmy=ts=>ts?new Date(T(ts)).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"2-digit"}):"";
+let D=null,GONE=null,FAV=new Set(store.get("fav",[])),HID=new Set(store.get("hid",[])),shown=60,gshown=200;
+// --- Filter (F) und Kriterien (K): Browser-Speicher + Link (#…) -------------
+const DEF={q:"",km:"",hp:"",gear:"",fuel:"",isl:"",src:"",sel:"",sort:"deal",ok:true,new:false,drop:false,cp:false,fav:false,hid:false,warn:false};
+let F=Object.assign({},DEF,store.get("f",{})),K=null,KDEF=null;
+const CODES=["body","kombi","sauger","weakhybrid","ev","reserved"];
+function fromHash(){const p=new URLSearchParams(location.hash.slice(1));if(![...p.keys()].length)return;
+  for(const k in DEF){if(p.has(k)){const v=p.get(k);F[k]=typeof DEF[k]==="boolean"?v==="1":v}}
+  if(p.has("kp"))K.price=+p.get("kp");if(p.has("ky"))K.year=+p.get("ky");if(p.has("ks"))K.seats=+p.get("ks");
+  if(p.has("km_"))K.makes=p.get("km_").split(",").filter(Boolean);if(p.has("kx"))K.codes=p.get("kx").split(",").filter(Boolean)}
+function toHash(){const p=new URLSearchParams();for(const k in DEF){if(F[k]!==DEF[k])p.set(k,typeof DEF[k]==="boolean"?(F[k]?"1":"0"):F[k])}
+  if(K.price!==KDEF.price)p.set("kp",K.price);if(K.year!==KDEF.year)p.set("ky",K.year);if(K.seats!==KDEF.seats)p.set("ks",K.seats);
+  if(K.makes.join()!==KDEF.makes.join())p.set("km_",K.makes.join());if(K.codes.join()!==KDEF.codes.join())p.set("kx",K.codes.join());
+  history.replaceState(null,"",location.pathname+(p.toString()?"#"+p:""))}
+function save(){store.set("f",F);store.set("k",K);toHash()}
+// --- Kriterien prüfen -------------------------------------------------------
+const lc=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function why(x){if(x.off)return[];const w=[];
+  if(x.eff&&x.eff>K.price)w.push("über "+eur(K.price)+" bar");if((x.year||0)<K.year)w.push("älter als Baujahr "+K.year);
+  if(!K.makes.includes(lc(x.make)))w.push("Marke nicht gewählt");if(x.seats&&x.seats<K.seats)w.push(`nur ${x.seats} Sitze`);
+  (x.fail||[]).forEach(c=>{if(K.codes.includes(c))w.push(D.meta.fail_text[c]||c)});return w}
+// --- Liste ----------------------------------------------------------------
 function pass(x){const q=F.q.trim().toLowerCase();
-  if(x.gone)return false;
   if(!F.hid&&HID.has(x.id))return false;if(F.fav&&!FAV.has(x.id))return false;
-  if(F.ok&&!x.ok)return false;if(F.warn&&x.warn.length)return false;
+  if(F.ok&&x._why.length)return false;if(F.warn&&x.warn.length)return false;
   if(q&&!(`${x.make} ${x.model} ${x.ver} ${x.seller} ${x.city}`.toLowerCase().includes(q)))return false;
-  if(F.price&&eff(x)>+F.price)return false;if(F.year&&(x.year||0)<+F.year)return false;
   if(F.km&&(x.km||0)>+F.km)return false;if(F.hp&&(x.hp||0)<+F.hp)return false;
   if(F.gear&&x.gear!==F.gear)return false;if(F.fuel&&!(x.fuel||"").toLowerCase().includes(F.fuel))return false;
   if(F.src&&x.src!==F.src&&!(x.also||[]).some(a=>a.src===SRC[F.src]))return false;
   if(F.isl&&x.island!==F.isl)return false;
   if(F.sel==="d"&&(x.priv||x.src==="wp"))return false;if(F.sel==="p"&&!(x.priv||x.src==="wp"))return false;
-  if(F.new&&!(x.first&&(Date.now()-Date.parse(x.first.replace("Z",":00Z")))<3*864e5))return false;
-  if(F.drop&&!x.drop)return false;if(F.cp&&!x.cp)return false;return true}
-const SORT={deal:(a,b)=>(b.score??-9)-(a.score??-9),price:(a,b)=>eff(a)-eff(b),new:(a,b)=>(b.first||"").localeCompare(a.first||""),km:(a,b)=>(a.km??1e9)-(b.km??1e9),year:(a,b)=>(b.year||0)-(a.year||0)};
-function card(x){const isNew=x.first&&(Date.now()-Date.parse(x.first.replace("Z",":00Z")))<3*864e5;
-  const b=[];if(x.score!=null&&x.score>=.08&&!x.warn.length)b.push(`<span class="b deal">★ ${Math.round(x.score*100)} % unter Markt</span>`);
-  if(isNew)b.push('<span class="b new">NEU</span>');if(x.drop)b.push(`<span class="b drop">↓ ${eur(x.drop)}</span>`);
-  if(x.warn.length)b.push('<span class="b w">⚠ prüfen</span>');b.push(`<span class="b">${SRC[x.src]||x.src}${x.also&&x.also.length?" +"+x.also.length:""}</span>`);
-  const price=x.cash?`<b>${eur(x.cash)}</b><span>bar${x.cash_src?" (laut "+esc(x.cash_src)+")":""}${x.cash!==x.price?" · Werbepreis "+eur(x.price):""}</span>`:`<b>${eur(x.price)}</b><span>${x.cond?"nur mit Finanzierung":x.src==="wp"?"":"Barpreis erfragen"}</span>`;
-  const sp=[x.reg||x.year,x.km!=null?fmt(x.km)+" km":null,x.hp?x.hp+" PS":null,x.gear==="A"?"Automatik":x.gear==="M"?"Manuell":null,x.fuel,x.color,x.cp?"CarPlay ✓":null,x.owners?x.owners+". Hand":null].filter(Boolean).map(s=>`<span>${s}</span>`).join("");
-  const mkt=x.exp?`<div class="mkt ${x.score>0?"g":"r"}">Markt: ~${eur(x.exp)} (${x.n} Inserate) · ${x.score>0?Math.round(x.score*100)+" % günstiger":Math.round(-x.score*100)+" % teurer"}</div>`:"";
+  if(F.new&&!isNew(x))return false;if(F.drop&&!x.drop)return false;if(F.cp&&!x.cp)return false;return true}
+const isNew=x=>!x.start&&days(x.first)<3&&(!x.listed||days(x.listed)<7);
+const warnLast=(a,b)=>(a.warn.length>0)-(b.warn.length>0);
+const SORT={deal:(a,b)=>warnLast(a,b)||(b.score??-9)-(a.score??-9),price:(a,b)=>(a.eff||1e9)-(b.eff||1e9),new:(a,b)=>(b.first||"").localeCompare(a.first||""),km:(a,b)=>(a.km??1e9)-(b.km??1e9),year:(a,b)=>(b.year||0)-(a.year||0)};
+function since(x){if(x.off)return`nicht mehr online seit ${dmy(x.gone)}`;if(x.listed)return`online seit ${dmy(x.listed)}`;
+  if(x.start)return"seit Radar-Start erfasst";const d=days(x.first);return d<1?"heute erfasst":d<2?"gestern erfasst":`vor ${Math.floor(d)} Tagen erfasst`}
+function card(x){const b=[],w=x._why||[];
+  if(x.off)b.push('<span class="b w">nicht mehr online</span>');
+  if(!x.off&&x.score!=null&&x.score>=.08&&!x.warn.length)b.push(`<span class="b deal">★ ${Math.round(x.score*100)} % unter Markt</span>`);
+  if(!x.off&&isNew(x))b.push('<span class="b new">NEU</span>');if(x.drop)b.push(`<span class="b drop">↓ ${eur(x.drop)}</span>`);
+  if((x.warn||[]).length)b.push('<span class="b w">⚠ prüfen</span>');b.push(`<span class="b">${SRC[x.src]||x.src}${x.also&&x.also.length?" +"+x.also.length:""}</span>`);
+  const price=x.cash?`<b>${eur(x.cash)}</b><span>bar${x.cash_src?" (laut "+esc(x.cash_src)+")":""}${x.cash!==x.price?" · Werbepreis "+eur(x.price):""}</span>`
+    :x.cest?`<b>~${eur(x.eff)}</b><span>bar geschätzt (Werbepreis ${eur(x.price)} + ${x.cest_pct} %) – nachfragen</span>`
+    :`<b>${eur(x.price)}</b><span>${x.priv||x.src==="wp"?"Privatpreis":"Barpreis erfragen"}</span>`;
+  const sp=[x.reg||x.year,x.km!=null?fmt(x.km)+" km":null,x.hp?x.hp+" PS":null,x.gear==="A"?"Automatik":x.gear==="M"?"Manuell":null,x.fuel,x.color,x.seats?x.seats+" Sitze":null,x.cp?"CarPlay ✓":null,x.owners?x.owners+". Hand":null].filter(Boolean).map(s=>`<span>${s}</span>`).join("");
+  const mkt=x.exp?`<div class="mkt ${x.score>0?"g":"r"}">Markt: ~${eur(x.exp)} bar (${x.n} Inserate, nach Alter und km) · ${x.score>0?Math.round(x.score*100)+" % günstiger":Math.round(-x.score*100)+" % teurer"}</div>`:"";
   const hist=x.hist&&x.hist.length>1?`<div class="mkt r">Preisverlauf: ${x.hist.map(h=>eur(h[1])+" ("+dmy(h[0])+")").join(" → ")}</div>`:"";
-  const also=x.also&&x.also.length?`<div class="mkt r">Auch auf: ${x.also.map(a=>`<a href="${safeUrl(a.url)||"#"}" target="_blank" rel="noopener">${esc(a.src)}</a> ${eur(a.cash||a.price)}`).join(" · ")}</div>`:"";
-  const n=[...x.warn.map(s=>`<li class="w">${s}</li>`),...x.notes.map(s=>`<li>${s}</li>`),...(x.wish||[]).map(s=>`<li>${s}</li>`),...(x.ok?[]:[`<li class="x">passt nicht: ${x.why.join(", ")}</li>`])].join("");
-  return `<div class="card${x.ok?"":" no"}"><div class="img" style="${x.img?`background-image:url('${x.img}')`:""}"><div class="badges">${b.join("")}</div></div>
+  const also=x.also&&x.also.length?`<div class="mkt r">Auch auf: ${x.also.map(a=>`<a href="${safeUrl(a.url)||"#"}" target="_blank" rel="noopener">${esc(a.src)}</a>${a.where?" ("+esc(a.where)+")":""} ${eur(a.cash||a.price)}`).join(" · ")}</div>`:"";
+  const n=[...(x.warn||[]).map(s=>`<li class="w">${s}</li>`),...(x.notes||[]).map(s=>`<li>${s}</li>`),...(x.wish||[]).map(s=>`<li>${s}</li>`),...(w.length?[`<li class="x">passt nicht: ${w.join(", ")}</li>`]:[])].join("");
+  return `<div class="card${x.off?" off":w.length?" no":""}"><div class="img" style="${x.img?`background-image:url('${x.img}')`:""}"><div class="badges">${b.join("")}</div></div>
   <div class="body"><div class="t">${x.make} ${x.model}</div><div class="v">${x.ver||""}</div><div class="price">${price}</div><div class="specs">${sp}</div>${mkt}${hist}${also}${n?`<ul class="n">${n}</ul>`:""}
-  <div class="foot"><span>${x.seller||""}${x.city?" · "+x.city:""}${x.island&&!(x.city||"").includes(x.island)?" ("+esc(x.island)+")":""} · ${ago(x.first)}</span><span><button class="ic${FAV.has(x.id)?" on":""}" data-fav="${x.id}" title="merken">${FAV.has(x.id)?"★":"☆"}</button> <button class="ic" data-hid="${x.id}" title="${HID.has(x.id)?"wieder zeigen":"ausblenden"}">${HID.has(x.id)?"↺":"✕"}</button> <a href="${x.url}" target="_blank" rel="noopener">Inserat ↗</a></span></div></div></div>`}
-function render(){if(!D)return;const xs=D.items.filter(pass).sort(SORT[F.sort]||SORT.deal);
-  $("#count").textContent=`${xs.length} von ${D.meta.active} aktiven Inseraten`;
+  <div class="foot"><span>${x.seller||""}${x.city?" · "+x.city:""}${x.island&&!(x.city||"").includes(x.island)?" ("+x.island+")":""} · ${since(x)}</span><span><button class="ic${FAV.has(x.id)?" on":""}" data-fav="${x.id}" title="merken">${FAV.has(x.id)?"★":"☆"}</button> ${x.off?"":`<button class="ic" data-hid="${x.id}" title="${HID.has(x.id)?"wieder zeigen":"ausblenden"}">${HID.has(x.id)?"↺":"✕"}</button> `}<a href="${x.url}" target="_blank" rel="noopener">Inserat ↗</a></span></div></div></div>`}
+function render(){if(!D)return;D.items.forEach(x=>x._why=why(x));
+  const xs=D.items.filter(pass).sort(SORT[F.sort]||SORT.deal),ok=D.items.filter(x=>!x._why.length).length;
+  $("#count").textContent=`${xs.length} von ${fmt(D.meta.active)} Autos · ${fmt(ok)} passen zu deinen Kriterien · ${fmt(D.meta.dups)} doppelte Inserate gebündelt`;
   $("#grid").innerHTML=xs.length?xs.slice(0,shown).map(card).join(""):'<div class="empty">Keine Treffer – Filter lockern.</div>';
-  $("#more").classList.toggle("hidden",xs.length<=shown)}
+  $("#more").classList.toggle("hidden",xs.length<=shown);offline();market()}
+// gemerkte Autos, die nicht mehr online sind
+function offline(){const ids=[...FAV].filter(id=>!BYID.has(id));if(!ids.length){$("#offwrap").classList.add("hidden");return}
+  loadGone().then(g=>{const xs=ids.map(id=>GBYID.get(id)).filter(Boolean);$("#offwrap").classList.toggle("hidden",!xs.length);
+    $("#offgrid").innerHTML=xs.map(x=>card(Object.assign({},x,{off:true,_why:[],warn:[],notes:[],wish:[]}))).join("")})}
 $("#more").onclick=()=>{shown+=60;render()};
-$("#grid").addEventListener("click",e=>{const f=e.target.closest("[data-fav]"),h=e.target.closest("[data-hid]");
+document.addEventListener("click",e=>{const f=e.target.closest("[data-fav]"),h=e.target.closest("[data-hid]");
   if(f){const id=f.dataset.fav;FAV.has(id)?FAV.delete(id):FAV.add(id);store.set("fav",[...FAV]);render()}
   if(h){const id=h.dataset.hid;HID.has(id)?HID.delete(id):HID.add(id);store.set("hid",[...HID]);render()}});
+const ids=Object.keys(DEF);
+if(matchMedia("(max-width:700px)").matches)$("#fw").open=false;
+function bindFilters(){ids.forEach(k=>{const el=$("#f-"+k);if(!el)return;if(el.type==="checkbox")el.checked=!!F[k];else el.value=F[k]??"";
+  el.addEventListener(el.type==="checkbox"||el.tagName==="SELECT"?"change":"input",()=>{F[k]=el.type==="checkbox"?el.checked:el.value;save();shown=60;render()})})}
+$("#reset").onclick=()=>{F=Object.assign({},DEF);save();ids.forEach(k=>{const el=$("#f-"+k);if(el){if(el.type==="checkbox")el.checked=!!F[k];else el.value=F[k]}});render()};
+$("#share").onclick=()=>{toHash();const u=location.href;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>{$("#share").textContent="Link kopiert ✓";setTimeout(()=>$("#share").textContent="Link zu dieser Suche kopieren",2000)}).catch(()=>prompt("Link zu dieser Suche:",u))};
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+function tab(t){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));["list","market","gone","crit","sites","about"].forEach(x=>$("#tab-"+x).classList.toggle("hidden",x!==t));if(t==="gone")gone()}
+// --- Kriterien-Formular -----------------------------------------------------
+function bindK(){const mk=[...new Set([...D.items.map(x=>lc(x.make)),...KDEF.makes])].filter(Boolean).sort();
+  const name=Object.fromEntries(D.items.map(x=>[lc(x.make),x.make]));
+  $("#k-makes").innerHTML=mk.filter(m=>m!=="vw").map(m=>`<label><input type="checkbox" value="${esc(m)}"${K.makes.includes(m)?" checked":""}> ${name[m]||esc(m)}</label>`).join("");
+  $("#k-codes").innerHTML=CODES.map(c=>`<label><input type="checkbox" value="${c}"${K.codes.includes(c)?" checked":""}> ${esc(D.meta.fail_text[c])}</label>`).join("");
+  $("#k-price").value=K.price;$("#k-year").value=K.year;$("#k-seats").value=K.seats}
+function readK(){K.price=+$("#k-price").value||KDEF.price;K.year=+$("#k-year").value||KDEF.year;K.seats=+$("#k-seats").value||0;
+  K.makes=[...document.querySelectorAll("#k-makes input:checked")].map(i=>i.value);if(K.makes.includes("volkswagen"))K.makes.push("vw");
+  K.makes.sort();K.codes=[...document.querySelectorAll("#k-codes input:checked")].map(i=>i.value);save();render()}
+$("#tab-crit").addEventListener("change",e=>{if(e.target.matches("input"))readK()});
+$("#k-all").onclick=()=>{document.querySelectorAll("#k-makes input").forEach(i=>i.checked=true);readK()};
+$("#k-none").onclick=()=>{document.querySelectorAll("#k-makes input").forEach(i=>i.checked=false);readK()};
+$("#k-reset").onclick=()=>{K=JSON.parse(JSON.stringify(KDEF));bindK();save();render()};
+// --- Marktübersicht ---------------------------------------------------------
 let msort={k:"n",d:-1};
-function market(){const cols=[["make","Marke"],["model","Modell"],["n","Inserate",1],["ok","passend",1],["min","günstigstes",1],["med","Median-Preis",1],["km","Median km",1]];
+function market(){if(!D)return;const okc={};D.items.forEach(x=>{if(!x._why.length){const k=x.make+"|"+x.model;okc[k]=(okc[k]||0)+1}});
+  const cols=[["make","Marke"],["model","Modell"],["n","Autos",1],["ok","passend",1],["min","günstigstes (bar)",1],["med","Median (bar)",1],["km","Median km",1]];
+  D.market.forEach(m=>m.ok=okc[m.make+"|"+m.model]||0);
   const xs=[...D.market].sort((a,b)=>{const u=a[msort.k],v=b[msort.k];return (typeof u==="number"?u-v:String(u).localeCompare(v))*msort.d});
-  $("#mtab").innerHTML=`<tr>${cols.map(c=>`<th data-k="${c[0]}" class="${c[2]?"r":""}">${c[1]}</th>`).join("")}</tr>`+xs.map(m=>`<tr data-m="${m.model}"><td>${m.make}</td><td><a href="#" data-m="${m.model}">${m.model}</a></td><td class="r">${m.n}</td><td class="r">${m.ok}</td><td class="r">${eur(m.min)}</td><td class="r">${eur(m.med)}</td><td class="r">${fmt(m.km)}</td></tr>`).join("")}
+  $("#mtab").innerHTML=`<tr>${cols.map(c=>`<th data-k="${c[0]}" class="${c[2]?"r":""}">${c[1]}</th>`).join("")}</tr>`+xs.map(m=>`<tr><td>${m.make}</td><td><a href="#" data-m="${m.model}">${m.model}</a></td><td class="r">${m.n}</td><td class="r">${m.ok}</td><td class="r">${eur(m.min)}</td><td class="r">${eur(m.med)}</td><td class="r">${fmt(m.km)}</td></tr>`).join("")}
 $("#mtab").addEventListener("click",e=>{const th=e.target.closest("th");if(th){msort={k:th.dataset.k,d:msort.k===th.dataset.k?-msort.d:-1};market();return}
-  const a=e.target.closest("a[data-m]");if(a){e.preventDefault();F.q=a.dataset.m;F.ok=false;$("#f-q").value=F.q;$("#f-ok").checked=false;store.set("f",F);tab("list");render()}});
+  const a=e.target.closest("a[data-m]");if(a){e.preventDefault();F.q=a.textContent;F.ok=false;$("#f-q").value=F.q;$("#f-ok").checked=false;save();tab("list");render()}});
+// --- Quellen ----------------------------------------------------------------
 function sites(m){const lab={abgefragt:"✓ abgefragt",erreichbar:"✓ erreichbar – noch kein Sammler",gesperrt:"✗ gesperrt",fehler:"✗ Fehler","nicht geprüft":"– nicht geprüft","noch nicht geprüft":"– noch nicht geprüft","noch nicht abgefragt":"– noch nicht abgefragt"};
-  const dt=t=>t?new Date(t.replace("Z",":00Z")).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"}):"–";
+  const dt=t=>t?new Date(T(t)).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"}):"–";
   $("#sites-sub").textContent=`Letzte Abfrage: ${dt(m.run)} · läuft einmal täglich`;
   $("#stab").innerHTML=`<tr><th>Webseite</th><th>Art</th><th>Status</th><th>Inserate</th><th>zuletzt geprüft</th><th>zuletzt ok</th><th>Hinweis</th></tr>`+
-  m.sites.map(s=>`<tr><td>${s.url&&safeUrl(s.url)?`<a href="${safeUrl(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`:esc(s.name)}</td><td>${esc(s.kind)}</td><td>${lab[s.state]||esc(s.state)}</td><td class="r">${s.n!=null?fmt(s.n):s.on_as!=null?fmt(s.on_as)+" über AutoScout24":"–"}</td><td>${dt(s.ts)}</td><td>${dt(s.last_ok)}</td><td>${esc(s.note||"")}</td></tr>`).join("")}
-function gone(){const xs=D.items.filter(x=>x.gone).sort((a,b)=>b.gone.localeCompare(a.gone));
-  $("#gtab").innerHTML=`<tr><th>Auto</th><th class="r">Baujahr</th><th class="r">km</th><th class="r">letzter Preis</th><th class="r">online</th><th>weg seit</th></tr>`+
-  (xs.length?xs.map(x=>{const days=Math.max(1,Math.round((Date.parse(x.gone.replace("Z",":00Z"))-Date.parse(x.first.replace("Z",":00Z")))/864e5));
-  return `<tr><td><a href="${x.url}" target="_blank" rel="noopener">${x.make} ${x.model}</a> <span class="sub">${x.ver||""}</span></td><td class="r">${x.year||""}</td><td class="r">${fmt(x.km)}</td><td class="r">${eur(x.cash||x.price)}</td><td class="r">${days} Tage</td><td>${dmy(x.gone)}</td></tr>`}).join(""):'<tr><td colspan="6" class="empty">Noch nichts – füllt sich mit der Zeit.</td></tr>')}
-const esc=s=>s==null?s:String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const safeUrl=u=>typeof u==="string"&&/^https:\/\/[^\s"'<>]+$/.test(u)?u:null;
-function clean(d){d.items.forEach(x=>{["make","model","ver","seller","city","color","fuel","reg","island"].forEach(k=>x[k]=esc(x[k]));x.url=safeUrl(x.url)||"#";x.img=safeUrl(x.img)});
-  d.market.forEach(m=>{m.make=esc(m.make);m.model=esc(m.model)});return d}
-fetch("data/listings.json?"+Date.now()).then(r=>r.json()).then(d=>{D=clean(d);const m=d.meta;
-  $("#stand").textContent=`Stand: ${new Date((m.run||m.built).replace("Z",":00Z")).toLocaleString("de-DE",{dateStyle:"medium",timeStyle:"short"})} · ${m.active} aktive Inserate · ${d.items.filter(x=>x.ok&&!x.gone).length} passen zu den Kriterien`;
-  $("#srcs").innerHTML=Object.values(m.status).map(s=>`<span class="pill ${s.ok?"ok":"err"}" title="${esc(s.err||"")}">${esc(s.name)}: ${s.ok?s.n+" Inserate"+(s.new?", "+s.new+" neu":""):"Fehler – zuletzt ok "+(s.last_ok?dmy(s.last_ok):"nie")}</span>`).join("");
-  const c=m.crit;$("#c-price").textContent=eur(c.price_max);$("#c-year").textContent=new Date().getFullYear()-c.max_age;sites(m);
-  const isl=[...new Set(d.items.filter(x=>!x.gone&&x.island).map(x=>x.island))].sort((a,b)=>(a.startsWith("Prov")-b.startsWith("Prov"))||a.localeCompare(b));
-  $("#f-isl").insertAdjacentHTML("beforeend",isl.map(i=>`<option value="${esc(i)}">${esc(i)}</option>`).join(""));
-  if(!store.get("f",null)){F.price=c.price_max}bindFilters();render();market();gone()}).catch(e=>{$("#stand").textContent="Daten konnten nicht geladen werden: "+e})
+  m.sites.map(s=>`<tr><td>${s.url&&safeUrl(s.url)?`<a href="${safeUrl(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`:esc(s.name)}</td><td>${esc(s.kind)}</td><td>${lab[s.state]||esc(s.state)}</td><td class="r">${s.n!=null?fmt(s.n):s.on_as!=null?fmt(s.on_as)+" über Portale":"–"}</td><td>${dt(s.ts)}</td><td>${dt(s.last_ok)}</td><td>${esc(s.note||"")}</td></tr>`).join("")}
+// --- Verkauft (erst beim Öffnen laden) ----------------------------------------
+let GP=null,GBYID=new Map();
+function cleanItem(x){["warn","fail","notes","wish"].forEach(k=>x[k]=x[k]||[]);["make","model","ver","seller","city","color","fuel","reg","island"].forEach(k=>x[k]=esc(x[k]));x.url=safeUrl(x.url)||"#";x.img=safeUrl(x.img);return x}
+function loadGone(){return GP||(GP=fetch("data/gone.json",{cache:"no-cache"}).then(r=>r.json()).then(g=>{GONE=g.map(cleanItem);
+  GONE.forEach(x=>{GBYID.set(x.id,x);(x.prev||[]).forEach(p=>GBYID.set(p,x))});return GONE}))}
+function gone(){loadGone().then(xs=>{
+  $("#gtab").innerHTML=`<tr><th>Auto</th><th class="r">Baujahr</th><th class="r">km</th><th class="r">letzter Preis (bar)</th><th class="r">online</th><th>weg seit</th></tr>`+
+  (xs.length?xs.slice(0,gshown).map(x=>{const d=Math.max(1,Math.round((T(x.gone)-T(x.first))/864e5));
+  return `<tr><td><a href="${x.url}" target="_blank" rel="noopener">${x.make} ${x.model}</a> <span class="sub">${x.ver||""}</span></td><td class="r">${x.year||""}</td><td class="r">${fmt(x.km)}</td><td class="r">${eur(x.eff||x.price)}</td><td class="r">${d} Tage</td><td>${dmy(x.gone)}</td></tr>`}).join(""):'<tr><td colspan="6" class="empty">Noch nichts – füllt sich mit der Zeit.</td></tr>');
+  $("#gmore").classList.toggle("hidden",xs.length<=gshown)})}
+$("#gmore").onclick=()=>{gshown+=200;gone()};
+// --- Start -------------------------------------------------------------------
+let BYID=new Map();
+fetch("data/listings.json",{cache:"no-cache"}).then(r=>r.json()).then(d=>{D=d;d.items.forEach(cleanItem);d.market.forEach(m=>{m.make=esc(m.make);m.model=esc(m.model)});
+  const m=d.meta,c=m.crit;
+  KDEF={price:c.price_max,year:new Date().getFullYear()-c.max_age,seats:c.seats_min,makes:m.makes.map(lc).sort(),codes:[...CODES]};
+  K=Object.assign(JSON.parse(JSON.stringify(KDEF)),store.get("k",{}));fromHash();
+  // gemerkte IDs auf wieder eingestellte / gebündelte Inserate umziehen
+  d.items.forEach(x=>{BYID.set(x.id,x);(x.prev||[]).forEach(p=>{if(FAV.has(p)){FAV.delete(p);FAV.add(x.id)}if(HID.has(p)){HID.delete(p);HID.add(x.id)}})});
+  store.set("fav",[...FAV]);store.set("hid",[...HID]);
+  $("#stand").innerHTML=`Stand: ${new Date(T(m.run||m.built)).toLocaleString("de-DE",{dateStyle:"medium",timeStyle:"short"})} · ${fmt(m.active)} aktive Autos · <a href="feed.xml">RSS-Feed</a>`;
+  $("#srcs").innerHTML=Object.values(m.status).map(s=>`<span class="pill ${s.ok?"ok":"err"}" title="${esc(s.err||"")}">${esc(s.name)}: ${s.ok?fmt(s.n)+" Inserate"+(s.new?", "+s.new+" neu":""):"gesperrt/Fehler – zuletzt ok "+(s.last_ok?dmy(s.last_ok):"nie")}</span>`).join("");
+  $("#c-price").textContent=eur(c.price_max);$("#c-year").textContent=KDEF.year;$("#sur").textContent=`zurzeit ${String(m.surcharge).replace(".",",")} %`;sites(m);
+  const isl=[...new Set(d.items.filter(x=>x.island).map(x=>x.island))].sort((a,b)=>(a.startsWith("Prov")-b.startsWith("Prov"))||a.localeCompare(b));
+  $("#f-isl").insertAdjacentHTML("beforeend",isl.map(i=>`<option value="${i}">${i}</option>`).join(""));
+  bindFilters();bindK();render();toHash()}).catch(e=>{$("#stand").textContent="Daten konnten nicht geladen werden: "+e})
 </script>
 </body>
 </html>

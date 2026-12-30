@@ -57,8 +57,8 @@ TURBO = re.compile(
     r"t-?gdi|tgdi|\btsi\b|tfsi|\btce\b|ecoboost|puretech|\bthp\b|turbo|\bdci\b|\btdi\b|crdi|"
     r"hdi|bluehdi|blue ?dci|hybrid|h[íi]brid|\bhev\b|e:hev|mhev|phev|e-?tech|eco-?g|\btgi\b|"
     r"etsi|\d\.\dt\b|skyactiv-?d|i-dtec|d-4d|cdti|\d{3}h\b|e-skyactiv|ecotsi", re.I)
-SAUGER = re.compile(r"\bgdi\b|\bmpi\b|\bsce\b|vvt|i-vtec|skyactiv-?g|\b1\.6 16v|\bvti\b", re.I)
-HYBRID = re.compile(r"hybrid|h[íi]brid|\bhev\b|e:hev|\d{3}h\b|e-?tech", re.I)
+SAUGER = re.compile(r"\bgdi\b|\bmpi\b|\bdpi\b|\bvti\b|\bsce\b|vvt|i-vtec|skyactiv-?g|\b1\.6 16v|\bvti\b", re.I)
+HYBRID = re.compile(r"hybrid|h[íi]brid|\bhev\b|e:hev|\b\d{3}h\b|\be-?tech\b", re.I)
 WEAK_HYBRID_HP = 90  # „starker Hybrid“
 
 DARK = re.compile(r"negro|black|oscuro|marr[oó]n|granate|antracita", re.I)

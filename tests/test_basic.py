@@ -68,8 +68,19 @@ def test_new_sources():
     assert any("unplausibel" in x for x in w)
     a = dict(id="as-1", src="as", make="Volkswagen", model="Golf", year=2021, km=95000, price=15000, url="u1")
     d = dict(id="bc-1", src="bc", make="VOLKSWAGEN", model="GOLF", year=2021, km=95303, price=14985, cash=15985, url="u2")
+    for r in (a, d):
+        r["mkey"] = build.mkey(r)
     build.dedupe([a, d])
     assert d.get("dup") is None and a.get("dup") == "bc-1" and d["also"][0]["src"] == "AutoScout24"
+    # gleicher Händler, zwei Filialen, gleiches Auto → eins
+    p = dict(id="as-2", src="as", make="Volkswagen", model="Polo", year=2022, km=30000, price=14990, url="x",
+             seller="DOMINGO ALONSO OCASIÓN TE")
+    q = dict(p, id="as-3", km=30050, seller="DOMINGO ALONSO OCASIÓN")
+    o = dict(p, id="as-4", km=52000)  # anderes Auto
+    for r in (p, q, o):
+        r["mkey"] = build.mkey(r)
+    build.dedupe([p, q, o])
+    assert q.get("dup") == "as-2" and not o.get("dup")
 
 
 def test_rules():
@@ -78,17 +89,23 @@ def test_rules():
     bad = dict(autoscout.parse_listing(AS), model="Kangoo")
     assert not rules.check(bad, 2026)[0]
     s = dict(autoscout.parse_listing(AS), make="Hyundai", model="Tucson", version="1.6 GDi 132")
-    assert "Saugmotor" in rules.check(s, 2026)[1]
+    assert "sauger" in rules.check(s, 2026)[1]
     p = dict(autoscout.parse_listing(AS), make="Peugeot", model="2008", version="1.2 PureTech 100")
     assert any("PureTech" in n for n in rules.notes(p))
     k = dict(autoscout.parse_listing(AS), model="Octavia", make="Skoda")
     assert not rules.check(k, 2026)[0]
     assert rules.check(dict(autoscout.parse_listing(AS), make="Volkswagen", model="Multivan", version="2.0 TDI"), 2026)[0]
-    assert "andere Marke" in rules.check(dict(autoscout.parse_listing(AS), make="Ford", model="Puma"), 2026)[1]
+    assert "brand" in rules.check(dict(autoscout.parse_listing(AS), make="Ford", model="Puma"), 2026)[1]
     assert rules.check(dict(autoscout.parse_listing(AS), make="Seat", model="Arona", version="1.0 TSI 95", hp=95), 2026)[0]
-    assert "10 Jahre oder älter" in rules.check(dict(autoscout.parse_listing(AS), year=2016), 2026)[1]
+    assert "age" in rules.check(dict(autoscout.parse_listing(AS), year=2016), 2026)[1]
     c = dict(autoscout.parse_listing(AS), version="1.0 TSI Variant", model="Golf", make="Volkswagen")
-    assert any("Kombi" in w for w in rules.check(c, 2026)[1])
+    assert "kombi" in rules.check(c, 2026)[1]
+    assert rules.clean_seats(2) is None and rules.clean_seats(5) == 5 and rules.clean_seats(4) == 4
+    assert rules.infer_gear({"model": "Polo", "version": "1.0 TSI 95 DSG7", "gear": "M"}) == "A"
+    assert rules.fails({"model": "C3", "version": "1.2 PureTech 82", "fuel": "Gasolina", "hp": 82}) == ["sauger"]
+    assert build.canon_make("CITROEN BERLINGO") == ("Citroën", "Berlingo") and build.canon_make("Land-Rover")[0] == "Land Rover"
+    assert build.canon_make("CITROEN")[0] == "Citroën" and build.mkey({"make": "Citroën", "model": "C3"}) == \
+        build.mkey({"make": "CITROEN", "model": "c3"})
 
 
 def test_pipeline(tmp_path):
@@ -97,7 +114,7 @@ def test_pipeline(tmp_path):
     fresh = {}
     for i in range(30):  # Markt für die Regression
         y = random.choice([2019, 2020, 2021, 2022, 2023])
-        km = random.randint(20, 120) * 1000
+        km = (20 + 3 * i) * 1000 + random.randint(0, 900)
         r = autoscout.parse_listing(AS)
         r.update(id=f"as-{i}", price=int(22000 - (2026 - y) * 1200 - km * 0.04), year=y, km=km)
         fresh[r["id"]] = r
@@ -106,7 +123,16 @@ def test_pipeline(tmp_path):
     fresh2 = {k: dict(v) for k, v in list(fresh.items())[:29]}
     fresh2["as-0"]["price"] -= 500
     n, c, g = collect.merge(st, "as", fresh2, "2026-12-02T10:00Z")
-    assert (n, c, g) == (0, 1, 1) and len(st.items["as-0"]["hist"]) == 2
+    assert (n, c, g) == (0, 1, 0) and len(st.items["as-0"]["hist"]) == 2 and st.items["as-29"]["miss"] == 1
+    collect.merge(st, "as", fresh2, "2026-12-03T10:00Z")
+    collect.merge(st, "as", fresh2, "2026-12-04T10:00Z")
+    assert st.items["as-29"]["gone"] == "2026-12-02T10:00Z"  # erst nach 3 verpassten Läufen, Datum des ersten Fehlens
+    # wieder eingestellt unter neuer ID → alter Eintrag geht im neuen auf
+    re29 = dict(fresh["as-29"], id="as-99")
+    collect.merge(st, "as", dict(fresh2, **{"as-99": re29}), "2026-12-05T10:00Z")
+    assert collect.relink(st, lambda m: None) == 1
+    assert "as-29" not in st.items and st.items["as-99"]["first"] == "2026-12-01T10:00Z" and st.items["as-99"]["prev"] == ["as-29"]
+    fresh2["as-99"] = re29
     w = wallapop.parse_item(WP)
     collect.merge(st, "wp", {w["id"]: w}, "2026-12-02T10:00Z")
     st.items["as-1"]["det"] = autoscout.parse_detail(DET, st.items["as-1"]["price"])
@@ -116,8 +142,8 @@ def test_pipeline(tmp_path):
     subprocess.run([sys.executable, "-m", "autoradar.build", "--store", str(tmp_path), "--out", str(out)], check=True,
                    cwd=Path(__file__).resolve().parent.parent)
     d = json.loads((out / "data" / "listings.json").read_text())
-    assert d["meta"]["active"] == 30 and (out / "index.html").exists()
+    assert d["meta"]["active"] == 31 and (out / "index.html").exists() and (out / "feed.xml").exists()
     x0 = next(x for x in d["items"] if x["id"] == "as-0")
     assert x0["drop"] == 500 and x0["exp"] and x0["score"] is not None
-    assert any(x["gone"] for x in d["items"])
+    assert json.loads((out / "data" / "gone.json").read_text()) == []
     assert any(s["name"] == "coches.net" for s in d["meta"]["sites"]) and "probe" not in d["meta"]["status"]
