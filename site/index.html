@@ -69,6 +69,7 @@ h2{font-size:17px;margin:26px 0 8px}
   <details class="fw" id="fw" open><summary>Filter</summary>
   <div class="filters">
     <label>Suche<input id="f-q" placeholder="z. B. Duster, T-Roc"></label>
+    <label>Max. Preis (bar)<input id="f-price" type="number" min="0" step="500"></label>
     <label>Max. km<input id="f-km" type="number" step="5000"></label>
     <label>PS ab<input id="f-hp" type="number" step="10"></label>
     <label>Getriebe<select id="f-gear"><option value="">alle</option><option value="M">Manuell</option><option value="A">Automatik</option></select></label>
@@ -183,7 +184,7 @@ const days=ts=>ts?(Date.now()-T(ts))/864e5:1e9;
 const dmy=ts=>ts?new Date(T(ts)).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"2-digit"}):"";
 let D=null,GONE=null,FAV=new Set(store.get("fav",[])),HID=new Set(store.get("hid",[])),shown=60,gshown=200;
 // --- Filter (F) und Kriterien (K): Browser-Speicher + Link (#…) -------------
-const DEF={q:"",km:"",hp:"",gear:"",fuel:"",isl:"",src:"",sel:"",rent:"",sort:"deal",ok:true,new:false,drop:false,cp:false,fav:false,hid:false,warn:false};
+const DEF={q:"",price:"",km:"",hp:"",gear:"",fuel:"",isl:"",src:"",sel:"",rent:"",sort:"deal",ok:true,new:false,drop:false,cp:false,fav:false,hid:false,warn:false};
 let F=Object.assign({},DEF,store.get("f",{})),K=null,KDEF=null;
 const CODES=["body","kombi","sauger","weakhybrid","ev","reserved"];
 function fromHash(){const p=new URLSearchParams(location.hash.slice(1));if(![...p.keys()].length)return;
@@ -197,8 +198,9 @@ function toHash(){const p=new URLSearchParams();for(const k in DEF){if(F[k]!==DE
 function save(){store.set("f",F);store.set("k",K);toHash()}
 // --- Kriterien prüfen -------------------------------------------------------
 const lc=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const maxP=()=>+F.price||K.price;  // Preisfeld der Filterleiste geht vor dem Kriterium
 function why(x){if(x.off)return[];const w=[];
-  if(x.eff&&x.eff>K.price)w.push("über "+eur(K.price)+" bar");if((x.year||0)<K.year)w.push("älter als Baujahr "+K.year);
+  if(x.eff&&x.eff>maxP())w.push("über "+eur(maxP())+" bar");if((x.year||0)<K.year)w.push("älter als Baujahr "+K.year);
   if(!K.makes.includes(lc(x.make)))w.push("Marke nicht gewählt");if(x.seats&&x.seats<K.seats)w.push(`nur ${x.seats} Sitze`);
   (x.fail||[]).forEach(c=>{if(K.codes.includes(c))w.push(D.meta.fail_text[c]||c)});return w}
 // --- Liste ----------------------------------------------------------------
@@ -206,6 +208,7 @@ function pass(x){const q=F.q.trim().toLowerCase();
   if(!F.hid&&HID.has(x.id))return false;if(F.fav&&!FAV.has(x.id))return false;
   if(F.ok&&x._why.length)return false;if(F.warn&&x.warn.length)return false;
   if(q&&!(`${x.make} ${x.model} ${x.ver} ${x.seller} ${x.city}`.toLowerCase().includes(q)))return false;
+  if(+F.price&&(x.eff||x.price||0)>+F.price)return false;
   if(F.km&&(x.km||0)>+F.km)return false;if(F.hp&&(x.hp||0)<+F.hp)return false;
   if(F.gear&&x.gear!==F.gear)return false;if(F.fuel&&!(x.fuel||"").toLowerCase().includes(F.fuel))return false;
   if(F.src&&x.src!==F.src&&!(x.also||[]).some(a=>a.src===SRC[F.src]))return false;
@@ -237,7 +240,7 @@ function card(x){const b=[],w=x._why||[];
   return `<div class="card${x.off?" off":w.length?" no":""}"><div class="img">${x.img?`<img src="${x.img}" alt="" loading="lazy" onerror="this.remove()">`:""}<div class="badges">${b.join("")}</div></div>
   <div class="body"><div class="t">${x.make} ${x.model}</div><div class="v">${x.ver||""}</div><div class="price">${price}</div><div class="specs">${sp}</div>${mkt}${hist}${also}${n?`<ul class="n">${n}</ul>`:""}
   <div class="foot"><span>${x.seller||""}${x.city&&!(x.seller||"").includes(x.city)?" · "+x.city:""}${x.isls?" ("+x.isls.join(" / ")+")":x.island&&!(x.city||"").includes(x.island)?" ("+x.island+")":x.island?"":" · Insel erfragen"} · ${since(x)}</span><span><button class="ic${FAV.has(x.id)?" on":""}" data-fav="${x.id}" title="merken">${FAV.has(x.id)?"★":"☆"}</button> ${x.off?"":`<button class="ic" data-hid="${x.id}" title="${HID.has(x.id)?"wieder zeigen":"ausblenden"}">${HID.has(x.id)?"↺":"✕"}</button> `}<a href="${x.url}" target="_blank" rel="noopener">Inserat ↗</a></span></div></div></div>`}
-function render(){if(!D)return;D.items.forEach(x=>x._why=why(x));
+function render(){if(!D)return;$("#f-price").placeholder=F.ok?fmt(K.price):"";D.items.forEach(x=>x._why=why(x));
   const xs=D.items.filter(pass).sort(SORT[F.sort]||SORT.deal),ok=D.items.filter(x=>!x._why.length).length;
   $("#count").textContent=`${fmt(xs.length)} von ${fmt(D.meta.active)} Autos · ${fmt(ok)} passen zu deinen Kriterien · ${fmt(D.meta.dups)} doppelte Inserate gebündelt`;
   $("#grid").innerHTML=xs.length?xs.slice(0,shown).map(card).join(""):'<div class="empty">Keine Treffer – Filter lockern.</div>';
@@ -264,7 +267,7 @@ function bindK(){const mk=[...new Set([...D.items.map(x=>lc(x.make)),...KDEF.mak
   $("#k-makes").innerHTML=mk.filter(m=>m!=="vw").map(m=>`<label><input type="checkbox" value="${esc(m)}"${K.makes.includes(m)?" checked":""}> ${name[m]||esc(m)}</label>`).join("");
   $("#k-codes").innerHTML=CODES.map(c=>`<label><input type="checkbox" value="${c}"${K.codes.includes(c)?" checked":""}> ${esc(D.meta.fail_text[c])}</label>`).join("");
   $("#k-price").value=K.price;$("#k-year").value=K.year;$("#k-seats").value=K.seats}
-function readK(){K.price=+$("#k-price").value||KDEF.price;K.year=+$("#k-year").value||KDEF.year;K.seats=+$("#k-seats").value||0;
+function readK(){const kp=+$("#k-price").value||KDEF.price;if(kp!==K.price)F.price=$("#f-price").value="";K.price=kp;K.year=+$("#k-year").value||KDEF.year;K.seats=+$("#k-seats").value||0;
   K.makes=[...document.querySelectorAll("#k-makes input:checked")].map(i=>i.value);if(K.makes.includes("volkswagen"))K.makes.push("vw");
   K.makes.sort();K.codes=[...document.querySelectorAll("#k-codes input:checked")].map(i=>i.value);save();render()}
 $("#tab-crit").addEventListener("change",e=>{if(e.target.matches("input"))readK()});
