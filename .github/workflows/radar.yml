@@ -49,10 +49,11 @@ jobs:
 
       - run: pip install -q -r requirements.txt
 
-      - name: Inserate sammeln
+      - name: Inserate sammeln (nach Code-Änderungen nur die Seite neu bauen – schont die Webseiten)
+        if: github.event_name != 'push'
         run: >
           python -m autoradar.collect --store store
-          --details "${{ inputs.details || (github.event_name == 'push' && '120') || '1500' }}"
+          --details "${{ inputs.details || '1500' }}"
           --only "${{ inputs.only }}"
 
       - name: Webseite bauen
@@ -71,7 +72,7 @@ jobs:
         run: gh workflow enable radar.yml -R "${{ github.repository }}"
 
       - name: Daten sichern (ein Commit, ersetzt den alten)
-        if: always()
+        if: always() && github.event_name != 'push'
         run: |
           [ -f store/state/listings.json.gz ] || { echo "kein Zustand – nichts zu sichern"; exit 0; }
           cd store && git init -q -b data && git add -A

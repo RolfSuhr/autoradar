@@ -63,6 +63,9 @@ def model_names(rows):
 
 
 # --- Datensatz ---------------------------------------------------------------
+NO_IMG = re.compile(r"no-disponible|coming_soon|placeholder|sin-?foto|no-?image", re.I)
+
+
 def _eff(r):
     """Daten der Inseratsseite (det) übernehmen, Felder bereinigen."""
     d = r.get("det") or {}
@@ -73,7 +76,10 @@ def _eff(r):
             r[k] = d[k]
     r["make"], r["model"] = canon_make(r.get("make"), r.get("model") or "")
     r["flags"] = sorted(set((r.get("flags") or []) + (d.get("flags") or [])))
-    r["hp"] = next((x for x in (r.get("hp"), d.get("hp")) if x and x < 900), None)  # „1200 cv“ = Tippfehler
+    cv = re.search(r"(\d{2,3}) ?cv\b", r.get("version") or "", re.I)
+    r["hp"] = next((x for x in (r.get("hp"), d.get("hp"), int(cv[1]) if cv else None) if x and x < 900), None)  # „1200 cv“ = Tippfehler
+    if not str(r.get("img") or "").startswith("https://") or NO_IMG.search(r["img"]):
+        r["img"] = None  # Platzhalter → Bild eines anderen Inserats nehmen
     r["carplay"] = bool(d.get("carplay") or r.get("carplay"))
     r["seats"] = rules.clean_seats(d.get("seats") or r.get("seats"))
     r["gear"] = rules.infer_gear(r)

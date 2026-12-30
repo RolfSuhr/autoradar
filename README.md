@@ -60,7 +60,7 @@ Sammelt einmal täglich die Auto-Inserate der Kanaren (Provinz 35 und 38) und ze
 ## Bedienung
 
 - **Sofort aktualisieren:** Reiter *Actions* → *Autoradar* → *Run workflow*.
-- **Kriterien ändern:** `autoradar/config.py`.
+- **Kriterien ändern:** `autoradar/config.py`. Nach einer Änderung am Code wird nur die Seite neu gebaut, gesammelt wird einmal täglich oder von Hand.
 - **Test:** `pip install -r requirements.txt pytest && python -m pytest -q tests`.
 
 ## Grenzen

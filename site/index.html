@@ -25,7 +25,8 @@ main{max-width:1280px;margin:auto;padding:14px 20px 60px}
 .bar{display:flex;justify-content:space-between;align-items:center;margin:12px 2px;color:var(--mute);font-size:13px;gap:8px;flex-wrap:wrap}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
-.card.no{opacity:.72}.card.off{opacity:.6;filter:grayscale(.7)}.img{aspect-ratio:16/9;background:var(--chip) center/cover no-repeat;position:relative}
+.card.no{opacity:.72}.card.off{opacity:.6;filter:grayscale(.7)}.img{aspect-ratio:16/9;background:var(--chip);position:relative}.img img{width:100%;height:100%;object-fit:cover;display:block}
+.img:not(:has(img))::after{content:"kein Foto";position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:13px}
 .badges{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap}
 .b{font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff}
 .b.deal{background:var(--acc);color:#fff}.b.new{background:var(--new);color:#fff}.b.drop{background:#b35c00;color:#fff}.b.w{background:#8a1c1c}
@@ -36,7 +37,7 @@ main{max-width:1280px;margin:auto;padding:14px 20px 60px}
 .mkt{font-size:12.5px}.mkt.g{color:var(--acc)}.mkt.r{color:var(--mute)}
 ul.n{margin:0;padding-left:16px;font-size:12.5px;color:var(--mute)}ul.n li.w{color:var(--warn)}ul.n li.x{color:var(--bad)}
 .foot{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:6px;font-size:12px;color:var(--mute);gap:6px}
-.foot a{font-weight:600;text-decoration:none}.ic{background:none;border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer;color:var(--ink);font:inherit;font-size:13px}
+.foot a{font-weight:600;text-decoration:none}.foot>span:last-child{white-space:nowrap}.ic{background:none;border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer;color:var(--ink);font:inherit;font-size:13px}
 .ic.on{background:var(--acc2);border-color:var(--acc)}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px}
 th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{background:var(--chip);cursor:pointer;font-weight:600}td.r,th.r{text-align:right}
@@ -223,7 +224,7 @@ function card(x){const b=[],w=x._why||[];
   const hist=x.hist&&x.hist.length>1?`<div class="mkt r">Preisverlauf: ${x.hist.map(h=>eur(h[1])+" ("+dmy(h[0])+")").join(" → ")}</div>`:"";
   const also=x.also&&x.also.length?`<div class="mkt r">Auch auf: ${x.also.map(a=>`<a href="${safeUrl(a.url)||"#"}" target="_blank" rel="noopener">${esc(a.src)}</a>${a.where?" ("+esc(a.where)+")":""} ${eur(a.cash||a.price)}`).join(" · ")}</div>`:"";
   const n=[...(x.warn||[]).map(s=>`<li class="w">${s}</li>`),...(x.notes||[]).map(s=>`<li>${s}</li>`),...(x.wish||[]).map(s=>`<li>${s}</li>`),...(w.length?[`<li class="x">passt nicht: ${w.join(", ")}</li>`]:[])].join("");
-  return `<div class="card${x.off?" off":w.length?" no":""}"><div class="img" style="${x.img?`background-image:url('${x.img}')`:""}"><div class="badges">${b.join("")}</div></div>
+  return `<div class="card${x.off?" off":w.length?" no":""}"><div class="img">${x.img?`<img src="${x.img}" alt="" loading="lazy" onerror="this.remove()">`:""}<div class="badges">${b.join("")}</div></div>
   <div class="body"><div class="t">${x.make} ${x.model}</div><div class="v">${x.ver||""}</div><div class="price">${price}</div><div class="specs">${sp}</div>${mkt}${hist}${also}${n?`<ul class="n">${n}</ul>`:""}
   <div class="foot"><span>${x.seller||""}${x.city&&!(x.seller||"").includes(x.city)?" · "+x.city:""}${x.isls?" ("+x.isls.join(" / ")+")":x.island&&!(x.city||"").includes(x.island)?" ("+x.island+")":x.island?"":" · Insel erfragen"} · ${since(x)}</span><span><button class="ic${FAV.has(x.id)?" on":""}" data-fav="${x.id}" title="merken">${FAV.has(x.id)?"★":"☆"}</button> ${x.off?"":`<button class="ic" data-hid="${x.id}" title="${HID.has(x.id)?"wieder zeigen":"ausblenden"}">${HID.has(x.id)?"↺":"✕"}</button> `}<a href="${x.url}" target="_blank" rel="noopener">Inserat ↗</a></span></div></div></div>`}
 function render(){if(!D)return;D.items.forEach(x=>x._why=why(x));
