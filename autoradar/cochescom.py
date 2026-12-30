@@ -1,19 +1,16 @@
 """coches.com: Ergebnisliste je Provinz (Next.js-JSON) – mit Barpreis („al contado“) und Finanzierungspreis."""
-import json, re, time
+import time
 from . import config as C
 from .net import get
+from .webdata import next_data
 
 BASE = "https://www.coches.com"
 PAGES = {"35": "/coches-segunda-mano/coches-ocasion-en-palmas-las.htm",
          "38": "/coches-segunda-mano/coches-ocasion-en-tenerife.htm"}
-_ND = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
 
 
 def _list(html):
-    m = _ND.search(html)
-    if not m:
-        raise ValueError("kein __NEXT_DATA__ (blockiert oder Format geändert)")
-    c = json.loads(m.group(1))["props"]["pageProps"]["classifieds"]
+    c = next_data(html)["classifieds"]
     return c.get("total") or 0, c.get("classifiedList") or []
 
 
@@ -51,7 +48,7 @@ def parse_item(it):
     }
 
 
-def collect(log):
+def collect(log, st=None):
     out, pages = {}, 0
     for prov, path in PAGES.items():
         total, rows = _list(get(BASE + path).text)

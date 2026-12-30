@@ -3,28 +3,21 @@ import json, re, time
 from urllib.parse import urlencode
 from . import config as C, rules
 from .net import get
+from .webdata import next_data
 
 BASE = "https://www.autoscout24.es"
-_ND = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
 MAX_PAGES = 20  # AutoScout zeigt höchstens 20 Seiten à 20 Inserate
-
-
-def _next_data(html):
-    m = _ND.search(html)
-    if not m:
-        raise ValueError("kein __NEXT_DATA__ (Seitenformat geändert oder blockiert)")
-    return json.loads(m.group(1))["props"]["pageProps"]
 
 
 def _url(center, pmin, pmax, page):
     q = dict(sort="price", desc=0, atype="C", cy="E", ustate="N,U", zipr=center[1],
              zip=center[0], fregfrom=C.QUERY["year_min"], kmto=C.QUERY["km_max"],
              pricefrom=pmin, priceto=pmax, page=page)
-    return f"{BASE}/lst?{urlencode(q)}"
+    return f"{BASE}/lst/{center[2]}?{urlencode(q)}"  # Pfadform mit Ort; „/lst?…“ verbietet die robots.txt
 
 
 def _page(center, pmin, pmax, page):
-    p = _next_data(get(_url(center, pmin, pmax, page)).text)
+    p = next_data(get(_url(center, pmin, pmax, page)).text)
     return p.get("numberOfResults") or 0, p.get("listings") or []
 
 
@@ -63,7 +56,7 @@ def parse_listing(l):
     }
 
 
-def collect(log):
+def collect(log, st=None):
     """Alle Inserate der Kanaren (Umkreis-Suchen, dann streng Postleitzahl 35xxx/38xxx).
     Preisbereiche werden geteilt, bis keiner mehr als 400 Treffer hat."""
     out, pages = {}, 0
@@ -94,8 +87,6 @@ def collect(log):
     return out
 
 
-
-
 def parse_detail(pp, price):
     d = pp.get("listingDetails") or {}
     v = d.get("vehicle") or {}
@@ -112,9 +103,9 @@ def parse_detail(pp, price):
         "length": _num(v.get("totalLength")),
         "seats": _num(v.get("numberOfSeats")),
         "upholstery": v.get("upholstery") or None,
-        "eq_known": bool(v.get("equipment")),
+        "eq_known": bool(v.get("equipment")), "hill": bool(C.HILL.search(eq + " " + desc)),
     }
 
 
-def detail(url, price):
-    return parse_detail(_next_data(get(url).text), price)
+def detail(r):
+    return parse_detail(next_data(get(r["url"]).text), r["price"])

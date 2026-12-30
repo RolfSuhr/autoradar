@@ -54,7 +54,7 @@ def _canary(r):
     return a <= r["lat"] <= b and c <= r["lon"] <= d
 
 
-def collect(log):
+def collect(log, st=None):
     out, pages = {}, 0
     for lat, lon, km in C.WP_CENTERS:
         q = dict(category_id=100, latitude=lat, longitude=lon, distance_in_km=km,

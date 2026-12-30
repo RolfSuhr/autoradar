@@ -19,6 +19,7 @@ def scan_text(text, price=None):
         if x and (not price or price - 300 <= x <= price + 8000) and 1000 <= x <= 100000:
             cash = x
             break
+    t = C.NEGATED.sub(" ", t)
     return cash, [label for rx, label in C.RED_FLAGS if rx.search(t)]
 
 
@@ -100,7 +101,7 @@ def wishes(r):
         w.append(f"dunkle Farbe ({r['color']}) – Wunsch war hell")
     if r.get("upholstery") and C.LEATHER.search(r["upholstery"]):
         w.append(f"Polster: {r['upholstery']} – Wunsch war Stoff")
-    if r.get("gear") == "A":
+    if r.get("gear") == "A" and not r.get("hill"):
         w.append("Automatik: Berganfahrhilfe und manuelle Gasse/Motorbremse prüfen")
     return w
 
@@ -109,8 +110,13 @@ def notes(r):
     """Bekannte Schwachstellen und Kaufhinweise."""
     mk, t, y = (r.get("make") or "").lower(), _txt(r).lower(), r.get("year") or 0
     n = []
-    if mk in STELLANTIS and re.search(r"puretech|1\.2 ?t|turbo 1[03]0|1\.2.*(100|110|130|136)", t) and "hybrid" not in t:
+    petrol = (r.get("fuel") or "").lower().startswith("gasol") and not C.HYBRID.search(t)
+    if mk in STELLANTIS and re.search(r"puretech|\bpt ?\d{2,3}|1\.2 ?t|turbo 1[03]0|1\.2.*(100|110|130|136)", t) and "hybrid" not in t \
+            and not re.match(r"astra", t):
         n.append("1.2 PureTech: Zahnriemen läuft in Öl – Wechselnachweis/Zustand prüfen")
+    elif mk in {"peugeot", "citroen", "citroën", "ds"} and petrol and 75 <= (r.get("hp") or 0) <= 136 \
+            and not re.search(r"\bvti\b|\bthp\b|1\.[06]\b|^(c1|108)\b", t):
+        n.append("vermutlich 1.2 PureTech (Zahnriemen läuft in Öl) – Motor und Wechselnachweis erfragen")
     if mk in STELLANTIS and re.search(r"1\.5.*(bluehdi|hdi)|bluehdi 1[01]0|bluehdi 130", t) and y <= 2023:
         n.append("1.5 BlueHDi: Steuerkette – Stellantis-Sonderkulanz (Bj. 10/2017–01/2023) und AdBlue prüfen")
     if mk == "renault" and re.search(r"1\.2 ?tce|tce 1[23]0", t) and y <= 2018:
@@ -119,7 +125,13 @@ def notes(r):
         n.append("DSG7 (trocken): Kupplung bei Bergfahrten verschleißanfällig – Probefahrt am Berg")
     if re.search(r"phev|plug|enchuf|e-?hybrid|ehybrid", t):
         n.append("Plug-in-Hybrid: aufwendige Technik, Akkuzustand prüfen")
-    if r.get("cond") and not r.get("cash"):
+    if r.get("km") is None:
+        n.append("Kilometerstand steht nicht im Inserat – nachfragen, daher keine Deal-Bewertung")
+    if r.get("multi"):
+        n.append("mehrere gleiche Autos im Angebot – Farbe, Baujahr und km je Auto erfragen")
+    if r.get("trade"):
+        n.append("Preis gilt nur mit Finanzierung und Inzahlungnahme (entrega de vehículo) – Barpreis erfragen")
+    elif r.get("cond") and not r.get("cash"):
         n.append("Preis gilt nur mit Finanzierung – Barpreis erfragen")
     if r.get("private") or (r.get("src") == "wp" and not r.get("dealer_hint")):
         n.append("Privatkauf: +5,5 % Steuer (ITP, Modelo 620)")

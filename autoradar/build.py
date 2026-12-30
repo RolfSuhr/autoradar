@@ -3,17 +3,21 @@ import argparse, json, re, shutil, statistics, unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
+from functools import lru_cache
 from pathlib import Path
 from xml.sax.saxutils import escape as xesc
 from zoneinfo import ZoneInfo
 import numpy as np
 from . import config as C, rules
+from .collect import SOURCES
 from .store import State, days_since
 
 SITE = Path(__file__).resolve().parent.parent / "site"
 PAGE_URL = "https://rolfsuhr.github.io/autoradar/"
-PREF = {"as": 0, "cc": 1, "cn": 2, "bc": 3, "wp": 4}
-SRCNAME = {"as": "AutoScout24", "cc": "coches.com", "cn": "coches.net", "bc": "buscocoches", "wp": "wallapop"}
+ISL = {n: i for i, n in enumerate(dict.fromkeys(n for _, n in C.ISLANDS))}  # Reihenfolge, Gran Canaria zuerst
+OWN = ("ov", "op", "fx", "ar", "gt", "ac")  # eigene Händlerseiten, täglich vollständig gelesen → Haupteintrag
+PREF = {**{k: 0 for k in OWN}, "as": 1, "cc": 2, "me": 3, "da": 4, "wp": 5}
+SRCNAME = {k: v.name for k, v in SOURCES.items()}
 
 # --- Namen -------------------------------------------------------------------
 MAKE_CANON = {"VOLKSWAGEN": "Volkswagen", "VW": "Volkswagen", "CITROEN": "Citroën", "SKODA": "Skoda",
@@ -60,25 +64,34 @@ def model_names(rows):
 
 # --- Datensatz ---------------------------------------------------------------
 def _eff(r):
-    """Detaildaten übernehmen, Felder bereinigen."""
+    """Daten der Inseratsseite (det) übernehmen, Felder bereinigen."""
     d = r.get("det") or {}
     r = dict(r)
+    for k in ("make", "model", "version", "fuel", "gear", "reg", "year", "zip", "seller", "color", "cash", "cond", "trade",
+              "reserved", "hill", "owners", "accident", "upholstery", "eq_known"):
+        if d.get(k) not in (None, ""):
+            r[k] = d[k]
     r["make"], r["model"] = canon_make(r.get("make"), r.get("model") or "")
-    r["cash"] = d.get("cash") or r.get("cash")
     r["flags"] = sorted(set((r.get("flags") or []) + (d.get("flags") or [])))
-    r["color"] = d.get("color") or r.get("color")
-    r["hp"] = r.get("hp") or d.get("hp")
+    r["hp"] = next((x for x in (r.get("hp"), d.get("hp")) if x and x < 900), None)  # „1200 cv“ = Tippfehler
     r["carplay"] = bool(d.get("carplay") or r.get("carplay"))
-    r["owners"], r["accident"] = d.get("owners"), d.get("accident")
     r["seats"] = rules.clean_seats(d.get("seats") or r.get("seats"))
-    r["upholstery"], r["eq_known"] = d.get("upholstery"), d.get("eq_known")
     r["gear"] = rules.infer_gear(r)
     r["mkey"] = mkey(r)
     return r
 
 
-def _skey(r):
-    return " ".join(_plain(r.get("seller")).lower().split()[:2])
+@lru_cache(None)
+def _group(name):
+    s = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]", " ", _plain(name).lower())).strip()
+    if s in ("", "handler", "privat", "wallapop"):
+        return None
+    return next((x["name"].lower() for x in C.SITES if x.get("dealer") and re.search(x["dealer"], s)), " ".join(s.split()[:2]))
+
+
+def dealer(r):
+    """Händler ohne Filiale („FLEXICAR LANZAROTE“ und „Flexicar“ → flexicar); None = privat oder unbekannt."""
+    return None if r.get("private") or r.get("src") == "wp" else _group(r.get("seller"))
 
 
 def estimate_cash(rows):
@@ -88,16 +101,15 @@ def estimate_cash(rows):
         if r.get("cash") and r.get("price") and r["cash"] > r["price"]:
             q = r["cash"] / r["price"]
             if q < 1.4:
-                per[_skey(r)].append(q)
+                per[dealer(r)].append(q)
                 allr.append(q)
     glob = statistics.median(allr) if allr else 1.06
     for r in rows:
         r["cest"] = False
-        own = per[_skey(r)]
-        dealer = r.get("price") and not r.get("private") and r.get("src") != "wp"
+        own = per[dealer(r)] if dealer(r) else []
         if r.get("cash"):
             r["eff"] = r["cash"]
-        elif dealer and len(own) >= 5 and statistics.median(own) > 1.005:  # Händler wirbt bekanntlich mit Finanzierungspreis
+        elif len(own) >= 5 and statistics.median(own) > 1.005:  # Händler wirbt bekanntlich mit Finanzierungspreis
             q = statistics.median(own)
         elif r.get("cond") and r.get("price"):
             q = glob
@@ -109,42 +121,164 @@ def estimate_cash(rows):
     return glob
 
 
-def dedupe(rows):
-    """Dasselbe Auto mehrfach inseriert → ein Eintrag. Portalübergreifend: km ±500, Preis ±8 %;
-    im selben Portal (z. B. Filialen Las Palmas + Teneriffa): km ±100, Preis ±2 %, gleicher Händler."""
-    b = defaultdict(list)
-    for r in rows:
-        if not r.get("gone") and r.get("year") and r.get("km") is not None and r.get("price"):
-            b[(r["mkey"], r["year"])].append(r)
-    for xs in b.values():
-        if len(xs) < 2:
+# --- Dasselbe Auto mehrfach inseriert → ein Eintrag ------------------------------
+def _pd(a, b):
+    """Kleinster relativer Preisunterschied, bar oder finanziert."""
+    return min((abs(p - q) / max(p, q) for p in (a.get("price"), a.get("cash")) if p
+                for q in (b.get("price"), b.get("cash")) if q), default=9)
+
+
+def _compat(xs, ys):
+    """Kein Widerspruch zwischen den bekannten Händlern (xs, ys = Mengen von Namen)."""
+    return all(x.startswith(y) or y.startswith(x) for x in xs for y in ys)
+
+
+def _same(a, b, xs, ys):
+    """Gleicher km-Stand (±2), gleiche Marke und gleiches Baujahr sind schon geprüft; xs, ys = Händler der beiden Gruppen.
+    Runde km-Stände (72.000) sagen wenig aus: dann nur bei gleichem Modell und ohne Widerspruch beim Händler."""
+    model, exact, ok, d = a["mkey"] == b["mkey"], a["km"] == b["km"], _compat(xs, ys), _pd(a, b)
+    if a["src"] == b["src"]:  # Filialen, doppelt eingestellt
+        return model and d <= 0.02 and (a["src"] == "wp" or dealer(a) == dealer(b))
+    if any(r["km"] < 500 or r["km"] % 500 == 0 for r in (a, b)):
+        return model and ok and d <= 0.03
+    return d <= 0.10 and (model and (ok or exact) or exact and ok)
+
+
+def bundle(rows):
+    """Gruppen bilden: (1) gleicher km-Stand über alle Portale, (2) km ±150 beim gleichen Händler auf verschiedenen Seiten,
+    (3) dasselbe Sammelangebot auf mehreren Inseln. → Liste der Gruppen (aktive Inserate)."""
+    act = [r for r in rows if not r.get("gone")]
+    par = {r["id"]: r["id"] for r in act}
+    who = {r["id"]: {dealer(r)} - {None} for r in act}
+
+    def root(i):
+        while par[i] != i:
+            par[i] = i = par[par[i]]
+        return i
+
+    def join(a, b):
+        x, y = root(a["id"]), root(b["id"])
+        if x != y:
+            par[y] = x
+            who[x] = who[x] | who[y]
+
+    def groups():
+        g = defaultdict(list)
+        for r in act:
+            g[root(r["id"])].append(r)
+        return list(g.values())
+
+    by = defaultdict(list)
+    for r in act:
+        if r.get("multi"):
+            by[("multi", r["src"], r["mkey"], r.get("version"), r["price"])].append(r)
+        elif r.get("year") and r.get("km") is not None and r.get("price"):
+            by[(r["mkey"].split("|")[0], r["year"])].append(r)
+    for k, xs in by.items():
+        if k[0] == "multi":
+            for x in xs[1:]:
+                join(xs[0], x)
             continue
-        xs.sort(key=lambda x: (not x.get("cash"), PREF.get(x["src"], 9), x.get("first") or ""))
-        used = set()
+        xs.sort(key=lambda r: r["km"])
         for i, a in enumerate(xs):
-            if a["id"] in used:
-                continue
-            for c in xs[i + 1:]:
-                if c["id"] in used:
-                    continue
-                if c["src"] == a["src"]:
-                    same = abs(c["km"] - a["km"]) <= 100 and abs(c["price"] - a["price"]) <= 0.02 * a["price"] \
-                        and (a["src"] == "wp" or _skey(a) == _skey(c))
-                else:
-                    same = abs(c["km"] - a["km"]) <= 500 and abs(c["price"] - a["price"]) <= 0.08 * a["price"]
-                if not same:
-                    continue
-                used.add(c["id"])
-                c["dup"] = a["id"]
-                a.setdefault("also", []).append(dict(src=SRCNAME.get(c["src"], c["src"]), url=c["url"], price=c["price"],
-                                                     cash=c.get("cash"), where=c.get("city") or c.get("island")))
-                if not a.get("cash") and c.get("cash"):
-                    a["cash"], a["cash_src"] = c["cash"], SRCNAME.get(c["src"])
-                a["first"] = min([x for x in (a.get("first"), c.get("first")) if x], default=None)
-                a["prev"] = list(dict.fromkeys((a.get("prev") or []) + [c["id"]] + (c.get("prev") or [])))
-                a["flags"] = sorted(set(a.get("flags") or []) | set(c.get("flags") or []))
-                a["carplay"] = a.get("carplay") or c.get("carplay")
-                a["seats"] = a.get("seats") or c.get("seats")
+            for b in xs[i + 1:]:
+                if b["km"] - a["km"] > 2:
+                    break
+                x, y = root(a["id"]), root(b["id"])
+                if x != y and _same(a, b, who[x], who[y]):
+                    join(a, b)
+    near = defaultdict(list)
+    for g in groups():
+        d = next((dealer(r) for r in g if dealer(r)), None)
+        if d and g[0].get("km") is not None and g[0].get("year"):
+            near[(d, g[0]["mkey"], g[0]["year"])].append(g)
+    for gs in near.values():
+        pairs = sorted(((abs(g[0]["km"] - h[0]["km"]), i, j) for i, g in enumerate(gs) for j, h in enumerate(gs[:i])
+                        if abs(g[0]["km"] - h[0]["km"]) <= 150 and not {r["src"] for r in g} & {r["src"] for r in h}
+                        and min(_pd(a, b) for a in g for b in h) <= 0.02))
+        used = set()
+        for _, i, j in pairs:
+            if not {i, j} & used:
+                used |= {i, j}
+                join(gs[i][0], gs[j][0])
+    return groups()
+
+
+FILL = ("cash", "color", "hp", "seats", "gear", "fuel", "img", "version", "zip", "city", "upholstery", "owners", "accident", "hill")
+
+
+def twins(rows):
+    """Verschwundene Inserate, deren Auto auf einer anderen Seite noch steht: nicht verkauft → dem aktiven Eintrag zuordnen."""
+    by, act = {r["id"]: r for r in rows}, defaultdict(list)
+    for r in rows:
+        if not r.get("gone") and r.get("km") is not None:
+            act[(r["mkey"].split("|")[0], r.get("year"), r["km"])].append(r)
+    for r in rows:
+        if not r.get("gone") or r.get("km") is None or not r.get("price"):
+            continue
+        for a in (a for d in (0, 1, -1, 2, -2) for a in act.get((r["mkey"].split("|")[0], r.get("year"), r["km"] + d), ())):
+            if a.get("price") and _same(r, a, {dealer(r)} - {None}, {dealer(a)} - {None}):
+                p = by[a.get("dup") or a["id"]]
+                r["dup"] = p["id"]
+                p["prev"] = list(dict.fromkeys((p.get("prev") or []) + [r["id"], *(r.get("prev") or [])]))
+                if (r.get("first") or "9") < (p.get("first") or "9"):
+                    p["first"], p["start"] = r["first"], r["start"]
+                break
+
+
+def dedupe(rows, since=None):
+    """Je Gruppe ein Haupteintrag (eigene Händlerseite vor AutoScout24 vor den übrigen), Lücken aus den anderen gefüllt."""
+    since = since or {}
+    for r in rows:
+        r["start"] = bool(r.get("bulk")) or (r.get("first") or "")[:10] <= since.get(r["src"], "")
+        r["isls"] = [r["island"]] if r.get("island") else []
+    for g in bundle(rows):
+        if len(g) < 2:
+            continue
+        g.sort(key=lambda x: (PREF.get(x["src"], 9), not x.get("cash"), ISL.get(x.get("island"), 9), x.get("first") or "", x["id"]))
+        a, rest = g[0], g[1:]
+        for c in rest:
+            c["dup"] = a["id"]
+            for k in FILL:
+                if a.get(k) in (None, "") and c.get(k) not in (None, ""):
+                    a[k] = c[k]
+                    if k == "cash":
+                        a["cash_src"] = SRCNAME.get(c["src"])
+        also = {}
+        for c in rest:  # gleiche Seite, gleiche Filiale, gleicher Preis → nur einmal nennen
+            e = dict(src=SRCNAME.get(c["src"], c["src"]), url=c["url"], price=c["price"], cash=c.get("cash"),
+                     where=c.get("city") or c.get("island"))
+            also.setdefault((e["src"], e["where"], e["cash"] or e["price"]), e)
+        a["also"] = list(also.values())[:8]
+        a["prev"] = list(dict.fromkeys((a.get("prev") or []) + [x for c in rest for x in [c["id"], *(c.get("prev") or [])]]))
+        if _plain(a.get("model")).lower() in ("", "otros", "otro", "other"):
+            m = next((r for r in g if _plain(r.get("model")).lower() not in ("", "otros", "otro", "other")), a)
+            a["model"], a["mkey"] = m["model"], m["mkey"]
+        a["flags"] = sorted({f for r in g for f in r.get("flags") or []})
+        for k in ("carplay", "eq_known", "reserved"):
+            a[k] = any(r.get(k) for r in g)
+        if len(a.get("reg") or "") < 7:
+            a["reg"] = next((r["reg"] for r in g if len(r.get("reg") or "") == 7), a.get("reg"))
+        a["listed"] = min((r["listed"] for r in g if r.get("listed")), default=None)
+        old = min(g, key=lambda r: r.get("first") or "9")
+        a["first"], a["start"] = old.get("first"), old["start"]
+        a["hist"] = max((r.get("hist") or [] for r in g), key=len)
+        isl = sorted({r["island"] for r in g if r.get("island")}, key=lambda x: (ISL.get(x, 9), x))
+        own = [r["island"] for r in g if r["src"] in OWN and r.get("island") and not r.get("multi")]
+        a["isls"] = own[:1] or [x for x in isl if not x.startswith("Prov.")] or isl
+        if not a.get("island") or a["island"] not in a["isls"]:
+            a["island"] = (a["isls"] or [None])[0]
+    twins(rows)
+    # Händler ohne Standort am Auto: die Inseln, auf denen er sonst inseriert (mind. jedes fünfte Inserat)
+    per = defaultdict(Counter)
+    for r in rows:
+        if r.get("island") and not r.get("gone") and not r["island"].startswith("Prov."):
+            per[dealer(r)][r["island"]] += 1
+    for r in rows:
+        c = per.get(dealer(r)) if dealer(r) and not r["isls"] and not r.get("dup") else None
+        if c:
+            r["isls"] = sorted((n for n, k in c.items() if k >= 0.2 * c.total()), key=lambda x: ISL.get(x, 9))
+            r["island"] = r["isls"][0] if r["isls"] else None
     return rows
 
 
@@ -241,12 +375,12 @@ def main():
     names = model_names(rows)
     for r in rows:
         r["model"] = names.get(r["mkey"], r.get("model"))
-    dedupe(rows)
+    srcs = {k: st.status[k] for k in SOURCES if k in st.status}
+    since = {k: (v.get("since") or "")[:10] for k, v in srcs.items()}
+    dedupe(rows, since)
     surcharge = estimate_cash(rows)
     uniq = [r for r in rows if not r.get("dup")]
     mod, slopes = market(uniq, cy)
-    srcs = {k: v for k, v in st.status.items() if isinstance(v, dict) and "name" in v}
-    since = {k: (v.get("since") or "")[:10] for k, v in srcs.items()}
     stale = {k: int(days_since(v.get("last_ok"))) for k, v in srcs.items() if days_since(v.get("last_ok")) >= 2}
     act, gone = [], []
     for r in uniq:
@@ -262,7 +396,8 @@ def main():
         warn = rules.warnings(r, cy)
         if score is not None and score > 0.35 and n >= 8:
             warn.append("deutlich unter Marktpreis – Schaden, Betrug oder Datenfehler möglich")
-        p0 = max((p for _, p in h if p), default=r.get("price"))
+        now_p = h[-1][1] if h and h[-1][1] else r.get("price")  # Verlauf und heutiger Preis aus demselben Inserat
+        p0 = max((p for _, p in h if p), default=now_p)
         act.append({
             "id": r["id"], "src": r["src"], "url": r["url"], "img": r.get("img"),
             "make": r.get("make"), "model": r.get("model"), "ver": r.get("version"),
@@ -270,15 +405,16 @@ def main():
             "eff": r.get("eff"), "cest": r.get("cest"), "cest_pct": r.get("cest_pct"), "cash_src": r.get("cash_src"),
             "cond": r.get("cond"), "km": r.get("km"), "year": r.get("year"), "reg": r.get("reg"),
             "hp": r.get("hp"), "color": r.get("color"), "cp": r.get("carplay"), "city": r.get("city"),
-            "island": r.get("island"), "seller": r.get("seller"), "priv": r.get("private"), "owners": r.get("owners"),
-            "seats": r.get("seats"), "uph": r.get("upholstery"),
+            "island": r.get("island"), "isls": r["isls"] if len(r["isls"]) > 1 else None, "seller": r.get("seller"),
+            "priv": r.get("private"), "owners": r.get("owners"), "seats": r.get("seats"), "uph": r.get("upholstery"),
+            "kind": r.get("kind"), "hill": r.get("hill"),
             "ok": ok, "fail": rules.fails(r), "wish": rules.wishes(r), "warn": warn,
             "notes": rules.notes(r) + ([f"{SRCNAME[r['src']]} ist seit {stale[r['src']]} Tagen nicht abrufbar – "
                                          "Inserat vielleicht nicht mehr aktuell"] if r["src"] in stale else []),
             "exp": round(exp) if exp else None, "score": score, "n": n,
-            "drop": (p0 - r["price"]) if p0 and r.get("price") and p0 > r["price"] else 0,
+            "drop": (p0 - now_p) if p0 and now_p and p0 > now_p else 0,
             "hist": h[-12:] if len(h) > 1 else None, "first": r.get("first"), "listed": r.get("listed"),
-            "start": (r.get("first") or "")[:10] <= since.get(r["src"], ""),
+            "start": r["start"],
             "prev": r.get("prev") or None, "also": r.get("also") or None,
         })
     act.sort(key=lambda x: (bool(x["warn"]), -(x["score"] if x["score"] is not None else -9)))
@@ -290,28 +426,33 @@ def main():
            "min": min(x["eff"] for x in v), "med": statistics.median([x["eff"] for x in v]),
            "km": statistics.median([x["km"] or 0 for x in v])} for k, v in agg.items() if all(x["eff"] for x in v)]
     mk.sort(key=lambda x: -x["n"])
-    sites = []
+    sites, per = [], Counter(dealer(r) for r in uniq if not r.get("gone"))
     for s in C.SITES:
-        e = dict(name=s["name"], kind=s["kind"], url=s.get("url"))
-        if s.get("collect"):
-            x = st.status.get(s["collect"]) or {}
-            e.update(state="abgefragt" if x.get("ok") else ("gesperrt" if re.search(r"403|429|blockiert", str(x.get("err")))
-                                                             else "fehler") if x else "noch nicht abgefragt",
+        e, k = dict(name=s["name"], kind=s["kind"], url=s.get("url"), note=s.get("note")), s.get("collect")
+        if k:
+            x = st.status.get(k) or {}
+            err = str(x.get("err") or "")
+            e.update(state="noch nicht abgefragt" if not x else "abgefragt" if x.get("ok") else
+                     "gesperrt" if re.search(r"HTTP 4(01|03|05|29)|robots|blockiert", err) else "fehler",
                      ts=x.get("ts"), last_ok=x.get("last_ok"), n=x.get("n") if x.get("ok") else None,
-                     note=x.get("err") or "Inserate werden gesammelt")
+                     new=x.get("new") if x.get("since") != x.get("ts") else None)
+            if err:
+                e["note"] = err
+            elif (x.get("n") or 0) >= 50 and x.get("last_new") and days_since(x["last_new"]) >= 7:
+                e["note"] = f"seit {int(days_since(x['last_new']))} Tagen kein neues Inserat – Bestand vielleicht veraltet"
         else:
-            x = (st.status.get("probe") or {}).get(s["name"]) or {}
-            e.update(state=x.get("state") or ("nicht geprüft" if not s.get("url") else "noch nicht geprüft"),
-                     ts=x.get("ts"), last_ok=x.get("last_ok"), note=x.get("note"))
-        if s.get("dealer"):
-            rx = re.compile(s["dealer"], re.I)
-            e["on_as"] = sum(1 for x in act if x["src"] != "wp" and rx.search(x["seller"] or ""))
+            x = (st.status.get("probe") or {}).get(s["name"]) or {} if s.get("url") else {}
+            e.update(state=x.get("state") or ("nicht abgefragt" if not s.get("url") else "noch nicht geprüft"),
+                     ts=x.get("ts"), last_ok=x.get("last_ok"))
+            e["note"] = " · ".join(t for t in (x.get("note") if x.get("state") != "erreichbar" else None, s.get("note")) if t)
+        if s.get("dealer") and not k:
+            e["on_as"] = per[s["name"].lower()]
         sites.append(e)
     events = feed(act, out, now)
     meta = {"built": now.strftime("%Y-%m-%dT%H:%MZ"), "run": st.status.get("run"),
-            "status": {k: v for k, v in st.status.items() if k not in ("run", "probe")},
+            "status": srcs,
             "crit": C.CRIT, "makes": sorted(C.MAKES), "fail_text": rules.FAIL_TEXT, "sites": sites,
-            "dups": sum(1 for r in rows if r.get("dup")), "active": len(act), "gone": len(gone),
+            "dups": sum(1 for r in rows if r.get("dup") and not r.get("gone")), "active": len(act), "gone": len(gone),
             "surcharge": round((surcharge - 1) * 100, 1), "slopes": [round(s, 4) for s in slopes]}
     dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))  # noqa: E731
     slim = lambda xs: [{k: v for k, v in x.items() if not (v is None or v is False or v == [] or v == "")} for x in xs]  # noqa: E731

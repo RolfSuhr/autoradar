@@ -17,7 +17,8 @@ ISLANDS = [  # Postleitzahl-Präfix → Insel
 ]
 CANARY_BOX = (27.55, 29.50, -18.25, -13.30)  # lat_min, lat_max, lon_min, lon_max
 WP_CENTERS = [(28.10, -15.45, 120), (28.30, -16.60, 120), (28.70, -13.90, 120)]  # GC, TF, Lanzarote/Fuerteventura (km)
-AS_CENTERS = [("Santa Cruz de Tenerife", 200), ("Arrecife", 200)]  # deckt alle Inseln ab
+AS_CENTERS = [("Santa Cruz de Tenerife", 200, "cit_santa-cruz-de-tenerife"),  # Ort, Umkreis km, Pfad; deckt alle Inseln ab
+              ("Arrecife", 200, "cit_arrecife")]
 
 
 def island(zip_code="", lat=None, lon=None):
@@ -64,6 +65,8 @@ WEAK_HYBRID_HP = 90  # „starker Hybrid“
 DARK = re.compile(r"negro|black|oscuro|marr[oó]n|granate|antracita", re.I)
 LEATHER = re.compile(r"cuero completo|piel completa|full leather|cuero$|^piel$", re.I)
 CARPLAY = re.compile(r"car ?play|android ?auto|mirror ?link", re.I)
+HILL = re.compile(r"(salida|arranque)s? en (cuesta|pendiente|rampa)|(control|ayuda|asist\w+)(?:(?!descenso)[^.,;]){0,30}(pendientes?|cuestas?)\b|"
+                  r"hill[- ]?(hold|start|assist)|hillhold", re.I)
 
 # Warnbegriffe im Inseratstext → Warnung am Auto
 RED_FLAGS = [
@@ -72,43 +75,55 @@ RED_FLAGS = [
     (re.compile(r"siniestr|accidentad|golpe(ado)?\b|da[ñn]os? estructural|chasis da", re.I), "Unfall/Schaden erwähnt"),
     (re.compile(r"motor (nuevo|cambiado|reconstruido|reparado)|cambio de motor|motor de segunda", re.I), "Motor getauscht/repariert"),
     (re.compile(r"sin itv|itv caducada|no pasa (la )?itv", re.I), "ohne gültige ITV"),
-    (re.compile(r"aver[ií]a|no arranca|para piezas|despiece|necesita reparaci", re.I), "Defekt erwähnt"),
+    (re.compile(r"averiad[oa]|(con|tiene|por|presenta) (una |la )?aver[ií]a|aver[ií]a (de|en|del|el[eé]ctrica|mec[aá]nica)\b|"
+                r"no arranca|para piezas|despiece|necesita reparaci", re.I), "Defekt erwähnt"),
     (re.compile(r"\bembargo|reserva de dominio|precinto", re.I), "rechtliche Belastung erwähnt"),
     (re.compile(r"importad[oa]|procedente de (alemania|francia|b[ée]lgica|holanda|pen[ií]nsula)", re.I), "importiert / nicht kanarisch – IGIC/Zulassung prüfen"),
-    (re.compile(r"taxi|vtc|uber|cabify", re.I), "ehemaliges Taxi/VTC"),
+    (re.compile(r"\b(taxi|vtc|uber|cabify)\b", re.I), "ehemaliges Taxi/VTC"),
 ]
+# Verneinungen („nunca de alquiler“, „NO RENT A CAR“, „sin golpes“) zählen nicht als Warnung
+NEGATED = re.compile(
+    r"\b(?:no|nunca|jam[aá]s|ni|sin)\s+(?:(?:es|ha|sido|fue|procede\w*|proviene|viene|de|del|un|una|uso|como|ning[uú]n|"
+    r"veh[ií]culos?|coches?|haber|tenido|empresas?|pasado|por)\s+){0,5}"
+    r"(?:alquiler\w*|rent[\s-]*a[\s-]*car|rent(?:ing|al)|taxis?|vtc|siniestr\w*|accident\w*|golpe\w*)", re.I)
 
 # Barpreis im Text („precio al contado“ u. ä.)
 CASH = re.compile(r"(?:precio\s+(?:al\s+)?contado|al\s+contado|pago\s+al\s+contado|sin\s+financiar|"
                   r"precio\s+sin\s+financiaci[oó]n|pvp\s+contado)[^0-9]{0,40}(\d{1,3}(?:[.\s]\d{3})+|\d{4,6})", re.I)
 
 # --- Webseiten -----------------------------------------------------------------
-# collect: as/wp = Sammler vorhanden; sonst nur Erreichbarkeit prüfen (täglich); url None = nicht geprüft
-# dealer: Händlername auf AutoScout24 (zählt, wie viele seiner Autos dort schon erfasst sind)
+# collect: Kürzel des Sammlers; ohne Sammler nur Erreichbarkeit prüfen (täglich), url None = nicht geprüft
+# dealer: Händlername auf den Portalen (fasst Filialen zusammen, zählt die Autos dort); note: fester Hinweis
 SITES = [
     dict(name="AutoScout24", kind="Portal", url="https://www.autoscout24.es", collect="as"),
-    dict(name="wallapop", kind="Portal", url="https://es.wallapop.com", collect="wp"),
-    dict(name="coches.net", kind="Portal", url="https://www.coches.net", collect="cn"),
     dict(name="coches.com", kind="Portal", url="https://www.coches.com", collect="cc"),
-    dict(name="buscocoches", kind="Portal", url="https://www.buscocoches.com", collect="bc"),
-    dict(name="milanuncios", kind="Portal", url="https://www.milanuncios.com/coches-de-segunda-mano-en-las_palmas/"),
-    dict(name="autocasion", kind="Portal", url="https://www.autocasion.com/coches-segunda-mano/las-palmas"),
-    dict(name="motor.es", kind="Portal", url="https://www.motor.es/"),
-    dict(name="Domingo Alonso Ocasión", kind="Händler", url="https://domingoalonsoocasion.com/ocasion/",
-         dealer=r"domingo alonso"),
-    dict(name="Autos Roso", kind="Händler", url="https://autosroso.com/coches-segunda-mano/", dealer=r"roso"),
-    dict(name="GTCars Canarias", kind="Händler", url="https://www.gtcarscanarias.com/", dealer=r"gt ?cars"),
-    dict(name="AboutCars", kind="Händler", url="https://www.aboutcars.es/", dealer=r"about ?cars"),
-    dict(name="Orvecame", kind="Händler", url="https://www.orvecame.com/buscar-coche/tipo_vehiculo=N&zona=LPA",
-         dealer=r"orvecame"),
-    dict(name="Miguel León", kind="Händler", url="https://www.miguelleon.es/", dealer=r"miguel le[oó]n"),
-    dict(name="Hyundai Canarias", kind="Händler", url="https://www.hyundai.com/canarias/es/promociones",
-         dealer=r"hyundai"),
-    dict(name="Kia Canarias", kind="Händler", url="https://www.kiacanarias.es/", dealer=r"kia"),
-    dict(name="Caetano Fórmula", kind="Händler", url=None, dealer=r"caetano"),
-    dict(name="Flexicar", kind="Händler", url="https://www.flexicar.es/", dealer=r"flexicar"),
-    dict(name="OcasionPlus", kind="Händler", url="https://www.ocasionplus.com/", dealer=r"ocasionplus"),
-    dict(name="Gestican", kind="Händler", url=None, dealer=r"gestican"),
+    dict(name="motor.es", kind="Portal", url="https://www.motor.es/segunda-mano/las-palmas/", collect="me"),
+    dict(name="wallapop", kind="Portal", url="https://es.wallapop.com", collect="wp"),
+    dict(name="Orvecame", kind="Händler", url="https://www.orvecame.com/buscar-coche/tipo_vehiculo=O&zona=LPA&uporpagina=12&pagina=1",
+         collect="ov", dealer=r"orvecame|cicar", note="mit Km 0, Vorführ- und Neuwagen; nennt keinen Kilometerstand"),
+    dict(name="Domingo Alonso Ocasión", kind="Händler", url="https://domingoalonsoocasion.com/ocasion/", collect="da",
+         dealer=r"domingo alonso", note="große Seite, wird schonend über mehrere Tage gelesen"),
+    dict(name="OcasionPlus", kind="Händler", url="https://www.ocasionplus.com/coches-segunda-mano/las-palmas", collect="op",
+         dealer=r"ocasion ?plus"),
+    dict(name="Flexicar", kind="Händler", url="https://www.flexicar.es/coches-las-palmas/segunda-mano/", collect="fx", dealer=r"flexicar"),
+    dict(name="Autos Roso", kind="Händler", url="https://autosroso.com/coches-segunda-mano/", collect="ar", dealer=r"\broso\b"),
+    dict(name="GTCars Canarias", kind="Händler", url="https://gtcarscanarias.com/buscar", collect="gt", dealer=r"gt ?cars"),
+    dict(name="AboutCars", kind="Händler", url="https://aboutcars.es/es/buy-your-car/", collect="ac", dealer=r"about ?cars"),
+    dict(name="Miguel León", kind="Händler", url=None, dealer=r"miguel leon",
+         note="eigene Bestandsseite verbietet automatische Abrufe (robots.txt) – der Bestand kommt über AutoScout24, coches.com und motor.es"),
+    dict(name="Gestican", kind="Händler", url=None, dealer=r"gestican", note="über die Portale erfasst"),
+    dict(name="Caetano Fórmula", kind="Händler", url=None, dealer=r"caetano", note="über die Portale erfasst"),
+    dict(name="Hyundai Canarias", kind="Händler", url="https://www.hyundai.com/canarias/es/promociones", dealer=r"hyundai",
+         note="Bestandsseite verbietet automatische Abrufe (robots.txt); Neuwagen-Aktionen bitte selbst ansehen"),
+    dict(name="Kia Canarias", kind="Händler", url="https://www.kiacanarias.es/", dealer=r"\bkia\b",
+         note="zeigt nur Modelle und Aktionen, keine einzelnen Autos"),
+    dict(name="coches.net", kind="Portal", url="https://www.coches.net",
+         note="sperrt GitHub-Server; Suchfilter und Blättern sind laut robots.txt für Programme verboten"),
+    dict(name="milanuncios", kind="Portal", url="https://www.milanuncios.com/coches-de-segunda-mano-en-las_palmas/",
+         note="sperrt GitHub-Server; Blättern ist laut robots.txt für Programme verboten"),
+    dict(name="autocasion", kind="Portal", url="https://www.autocasion.com/coches-segunda-mano/las-palmas", note="Bot-Schutz"),
+    dict(name="buscocoches", kind="Portal", url=None,
+         note="entfernt: zeigt für Las Palmas nur Inserate von Dez. 2025 bis Feb. 2026, seitdem nichts Neues"),
 ]
 BLOCK_MARKS = re.compile(r"captcha|datadome|access denied|cf-chl|are you a robot|px-captcha|unusual traffic", re.I)
 
@@ -118,19 +133,20 @@ AS_DETAIL_REFRESH_DAYS = 10
 WP_MAX_PAGES = 25          # wallapop: 40 Inserate je Seite
 GONE_KEEP_DAYS = 60        # verschwundene Inserate (verkauft) für den Marktvergleich behalten
 SLEEP = 0.4                # Pause zwischen Abrufen (Sekunden)
+PAUSE = 1.0                # Pause bei Händlerseiten
 
 
 # Gemeinden/Orte → Insel (für Portale ohne Postleitzahl); längere Namen zuerst prüfen
 _TOWNS = {
-    "Gran Canaria": "agaete|agüimes|aguimes|artenara|arucas|firgas|gáldar|galdar|ingenio|mogán|mogan|moya|"
+    "Gran Canaria": "gran canaria|agaete|agüimes|aguimes|artenara|arucas|firgas|gáldar|galdar|ingenio|mogán|mogan|moya|"
                     "las palmas de gran canaria|las palmas|san bartolomé de tirajana|san bartolome de tirajana|"
                     "santa brígida|santa brigida|santa lucía de tirajana|santa lucia de tirajana|vecindario|"
                     "santa maría de guía|santa maria de guia|guía|tejeda|telde|teror|valsequillo|valleseco|"
                     "vega de san mateo|san mateo|la aldea de san nicolás|maspalomas|playa del inglés|"
                     "arguineguín|arguineguin|puerto rico|carrizal|cruce de arinaga|arinaga|tamaraceite|jinámar",
-    "Lanzarote": "arrecife|haría|haria|san bartolomé|san bartolome|teguise|tías|tias|tinajo|yaiza|playa blanca|"
+    "Lanzarote": "lanzarote|arrecife|haría|haria|san bartolomé|san bartolome|teguise|tías|tias|tinajo|yaiza|playa blanca|"
                  "puerto del carmen|costa teguise|playa honda",
-    "Fuerteventura": "antigua|betancuria|la oliva|pájara|pajara|puerto del rosario|tuineje|corralejo|"
+    "Fuerteventura": "fuerteventura|antigua|betancuria|la oliva|pájara|pajara|puerto del rosario|tuineje|corralejo|"
                      "gran tarajal|morro jable|costa calma|caleta de fuste",
     "Teneriffa": "adeje|arafo|arico|arona|buenavista del norte|candelaria|fasnia|garachico|"
                  "granadilla de abona|granadilla|la guancha|guía de isora|guia de isora|güímar|guimar|"
@@ -138,7 +154,7 @@ _TOWNS = {
                  "san cristóbal de la laguna|san cristobal de la laguna|la laguna|san juan de la rambla|"
                  "san miguel de abona|santa cruz de tenerife|santa úrsula|santa ursula|santiago del teide|"
                  "el sauzal|los silos|tacoronte|el tanque|tegueste|la victoria de acentejo|vilaflor|"
-                 "los cristianos|las américas|costa adeje|el médano|tenerife",
+                 "los cristianos|las américas|costa adeje|el médano|guargacho|guaza|las chafiras|las galletas|los majuelos|tenerife",
     "La Palma": "barlovento|breña alta|breña baja|fuencaliente|garafía|los llanos de aridane|el paso|puntagorda|"
                 "puntallana|san andrés y sauces|santa cruz de la palma|tazacorte|tijarafe|villa de mazo|la palma",
     "La Gomera": "agulo|alajeró|hermigua|san sebastián de la gomera|valle gran rey|vallehermoso|la gomera",

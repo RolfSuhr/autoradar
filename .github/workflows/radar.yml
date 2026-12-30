@@ -9,7 +9,7 @@ on:
         description: "AutoScout24-Detailseiten in diesem Lauf (Barpreis, Farbe, CarPlay)"
         default: "1500"
       only:
-        description: "nur diese Quellen (as = AutoScout24, wp = wallapop; leer = alle)"
+        description: "nur diese Quellen, Kürzel mit Komma (as, cc, me, wp, ov, da, op, fx, ar, gt, ac; leer = alle)"
         default: ""
   push:
     branches: [main]

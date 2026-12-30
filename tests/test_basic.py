@@ -1,7 +1,8 @@
 """Offline-Test mit nachgebauten Portaldaten: Parser, Zusammenführen, Bewertung, Webseite."""
 import json, random, subprocess, sys
 from pathlib import Path
-from autoradar import autoscout, wallapop, rules, collect, cochesnet, cochescom, buscocoches, build
+from autoradar import (aboutcars, autoscout, autosroso, build, cochescom, collect, domingoalonso, flexicar, gtcars, motores, net,
+                       ocasionplus, orvecame, rules, wallapop, webdata)
 from autoradar.store import State
 
 AS = {"id": "abc-1", "url": "/anuncios/dacia-duster-x-abc-1?src=1", "images": ["https://img/x.jpg"],
@@ -33,9 +34,6 @@ def test_parsers():
     assert r["island"] == "Gran Canaria"
 
 
-CN = {"id": "71323195", "url": "/opel-x-71323195-covo.aspx", "make": "OPEL", "model": "Mokka", "title": "OPEL Mokka 1.2T GS",
-      "fuelType": "Gasolina", "price": 15990, "isFinanced": True, "km": 26000, "year": 2023, "hp": 130,
-      "isProfessional": True, "location": {"mainProvinceId": 35, "cityLiteral": "Yaiza"}, "img": "https://a/x.jpg"}
 CC = {"id": "u1", "visibleId": "RzV", "make": {"name": "LEXUS"}, "model": {"name": "LBX"}, "version": {"name": "E"},
       "fuel": {"name": "Híbrido"}, "mileage": {"amount": 8970}, "price": {"amount": 28990}, "priceOffer": {"amount": 26490},
       "currentProvince": {"id": "38"}, "registration": {"month": "5", "year": "2025"}, "transmission": {"name": "Automática"},
@@ -43,44 +41,180 @@ CC = {"id": "u1", "visibleId": "RzV", "make": {"name": "LEXUS"}, "model": {"name
       "dealer": {"name": "Flexicar"}, "showroomList": [{"province": {"id": "35"}, "city": "Arrecife"},
                                                       {"province": {"id": "38"}, "city": "Adeje"}],
       "extraData": {"originalData": {"make": "Lexus", "model": "LBX", "version": "1.5 136cv HEV"}}}
-BC = ('<div class="vehiclesItemMainImageWrapper"><a href="/vw-golf-de-segunda-mano-en-las-palmas/life-ref552188.html">'
-      '<img src="/data/v/x.jpg"></a></div><div class="vehiclesItemPriceMonthly">209 €</div><div class="vehiclesItemPriceLabel">CUOTA MES</div>'
-      '<div class="vehiclesItemPriceBank">14.985 €</div><div class="vehiclesItemPriceLabel">PVP FINANCIADO</div>'
-      '<div class="vehiclesItemPriceCash">15.985 €</div><div class="vehiclesItemPriceLabel">PVP CONTADO</div>'
-      '<div class="vehiclesItemBrandModelVersion"><b>VOLKSWAGEN GOLF</b> Life 1.0 TSI 81kW (110CV)</div>'
-      '<div class="vehiclesItemValues">Julio 2021<br>Gasolina</div><div class="vehiclesItemValues">95.303 km<br>Las Palmas</div>')
 
 
-def test_new_sources():
-    n = cochesnet.parse_item(CN)
-    assert n["cond"] and n["island"] == "Lanzarote" and n["version"] == "1.2T GS" and not n["private"]
+def test_cochescom_and_rules():
     c = cochescom.parse_item(CC)
     assert c["cash"] == 28990 and c["price"] == 26490 and c["cond"] and c["gear"] == "A" and c["island"] == "Teneriffa"
     assert c["reg"] == "05/2025" and c["seats"] == 5
-    b = buscocoches.parse_card(BC.replace('"', "'"))
-    assert b["cash"] == 15985 and b["price"] == 14985 and b["km"] == 95303 and b["year"] == 2021 and b["hp"] == 110
-    assert b["reg"] == "07/2021" and b["make"] == "Volkswagen"
-    cards = buscocoches._CARD.findall(buscocoches._dq("<div class='vehiclesItemWrapper'>" + BC.replace('"', "'")))
-    assert len(cards) == 1
     cash, flags = rules.scan_text("Coche procedente de alquiler. Precio al contado 12.500€", 11500)
     assert cash == 12500 and any("Mietwagen" in f for f in flags)
+    assert rules.scan_text("Vehículo particular, ¡NUNCA DE ALQUILER! (NO RENT A CAR), sin golpes, garantía de averías, VTCAR")[1] == []
+    assert rules.scan_text("sin garantía, procedente de alquiler y con avería de motor")[1] == \
+        ["Ex-Mietwagen (procedente de alquiler)", "Defekt erwähnt"]
     w = rules.warnings({"year": 2025, "km": 90000}, 2026)
     assert any("unplausibel" in x for x in w)
-    a = dict(id="as-1", src="as", make="Volkswagen", model="Golf", year=2021, km=95000, price=15000, url="u1")
-    d = dict(id="bc-1", src="bc", make="VOLKSWAGEN", model="GOLF", year=2021, km=95303, price=14985, cash=15985, url="u2")
-    for r in (a, d):
-        r["mkey"] = build.mkey(r)
-    build.dedupe([a, d])
-    assert d.get("dup") is None and a.get("dup") == "bc-1" and d["also"][0]["src"] == "AutoScout24"
-    # gleicher Händler, zwei Filialen, gleiches Auto → eins
-    p = dict(id="as-2", src="as", make="Volkswagen", model="Polo", year=2022, km=30000, price=14990, url="x",
-             seller="DOMINGO ALONSO OCASIÓN TE")
-    q = dict(p, id="as-3", km=30050, seller="DOMINGO ALONSO OCASIÓN")
-    o = dict(p, id="as-4", km=52000)  # anderes Auto
-    for r in (p, q, o):
-        r["mkey"] = build.mkey(r)
-    build.dedupe([p, q, o])
-    assert q.get("dup") == "as-2" and not o.get("dup")
+
+
+# --- Händlerseiten (nachgebaute Ausschnitte) -------------------------------------
+def test_webdata():
+    chunk = json.dumps('x:{"vehicleList":{"data":[{"a":"}]"}],"page":{"total":2}},"z":1}')
+    h = f"<script>self.__next_f.push([1,{chunk}])</script>"
+    assert webdata.pluck(webdata.flight(h), '"vehicleList":')["page"]["total"] == 2
+    assert [webdata.num(x) for x in ("17.900,00 €", "68 000 km", 12450.0, "90CV", "")] == [17900, 68000, 12450, 90, None]
+    assert webdata.fin(15000, 14000) == dict(price=14000, cash=15000, cond=True)
+    assert webdata.fin(15000, 15000) == dict(price=15000, cash=15000, cond=False)
+    assert webdata.gear("Automático") == "A" and webdata.gear("MANUAL") == "M" and webdata.gear(None) is None
+
+
+def test_robots():
+    txt = ("User-agent: BadBot\nDisallow: /\n\nUser-agent: *\nDisallow: /api/\nDisallow: /lst?\nDisallow: /*cp=\nDisallow: /*.pdf$\n"
+           "Allow: /api/public\nSitemap: https://x/s.xml\n")
+    r = net.robots_rules(txt)
+    ok = lambda p: net.robots_ok(r, p)  # noqa: E731
+    assert ok("/coches?page=2") and ok("/lst/cit_arrecife?zipr=200") and ok("/api/public/x") and ok("/a.pdf?x=1")
+    assert not ok("/api/v1") and not ok("/lst?zip=1") and not ok("/c.html?cp=2") and not ok("/a.pdf")
+    assert not net.robots_ok(net.robots_rules("User-agent: AutoradarBot\nDisallow: /\nUser-agent: *\nAllow: /"), "/x")
+    assert net.robots_ok(net.robots_rules("User-agent: *\nDisallow:"), "/x")
+
+
+OV = ('<div class="itemresultadocoche" id="elemento_grupo11708"><a href="venta-coche/grupo11708"><img src="https://www.orvecame.com/fotos/1.jpg">'
+      '<h3>Varias unidades de Fiat 500c Dolcevita 1.0 Hibrid 51Kw</h3><p>Coches segunda mano - Gran Canaria<br />Rojo. junio-2021</p><h4>8.395,00 €</h4></a></div>')
+OVD = ('<div id="vendido" class=" pull-left"></div><a name="marca" id="FI" title="Fiat">Fiat</a><a name="modelo" id="500C" title="500C">500C</a>'
+       '<span id="preciocantidad">8.395,00 €</span><p class="lead">Color<br><span id="chkcolor"><strong></strong></span>'
+       '<span id="chkcoloresgrupo"><strong>Bordeaux<Br></strong></span></p><p class="lead">Motor<br><strong>Híbrido</strong></p>'
+       '<p class="lead">Transmisión<br><strong>Manual</strong></p><p class="lead">Potencia<br><strong>70 <span>cv</span></strong></p>'
+       '<p class="lead">Fecha matriculación<br><span id="chkfechamatriculacion"><strong>junio 2021</strong></span></p>'
+       '<div class="opcion">Android Auto</div><div class="opcion">Asistente salida en cuesta</div>'
+       '<div class="alert info_adicional">%s</div><div class="well tarjetaConcesionario"><h3>Cicar Gran Canaria</h3><p>C/X, 3. 35508 - Las Palmas</p></div>'
+       "<script>if (('%s' != '0,00') && ('%s' != '')) {}</script>")
+
+
+def test_orvecame():
+    (key, c), = orvecame._CARD.findall(OV)
+    r = orvecame.parse_card(key, c, None)
+    assert (r["id"], r["price"], r["cash"], r["km"], r["reg"], r["year"], r["island"], r["color"], r["multi"]) == \
+        ("ov-grupo11708", 8395, None, None, "06/2021", 2021, "Gran Canaria", "Rojo", True)
+    d = orvecame.parse_detail(OVD % ("", "", ""), r)
+    assert d["make"] == "Fiat" and d["model"] == "500C" and d["version"] == "Dolcevita 1.0 Hibrid 51Kw" and d["cash"] == 8395
+    assert d["carplay"] and d["hill"] and d["hp"] == 70 and d["gear"] == "M" and d["color"] == "Bordeaux" and not d["reserved"]
+    assert d["flags"] == ["Ex-Mietwagen (Cicar)"] and d["zip"] == "35508"
+    x = orvecame.parse_detail(OVD % ("*Oferta sujeta a financiación + entrega de vehículo", "", ""), r)
+    assert x["cond"] and x["trade"] and "cash" not in x
+    y = orvecame.parse_detail(OVD % ("", "9.395,00", "9.395,00"), r)
+    assert y["cash"] == 9395 and y["cond"]
+    r["det"] = d
+    e = build._eff(r)
+    assert e["cash"] == 8395 and e["make"] == "Fiat" and any("Kilometerstand" in n for n in rules.notes(e))
+    assert orvecame._version("Seat IBIZA 5p.IBIZA 1.0 TSI 85KW (115CV) STYLE + 115cv 6v.", "Seat", "Ibiza") == "1.0 TSI 85KW (115CV) STYLE"
+
+
+def test_dealer_sites():
+    o = ocasionplus.parse_item({
+        "slug": "renault-captur-intens-tce-con-81922km-2021-m9vjxqab", "type": "CAR", "status": "READY", "brand": "Renault", "model": "Captur",
+        "description": {"short": "Renault Captur Intens TCe (100 CV)"}, "dealer": {"city": "Las Palmas de Gran Canaria", "zip": "35008"},
+        "price": {"cash": 12450, "withFinancing": 11319}, "images": [{"thumb": "https://i/x"}], "publicationDate": "2026-11-20T00:00:00.000Z",
+        "characteristics": {"kms": 82016, "engine": {"cv": 100, "fuel": "Gasolina", "transmission": "MANUAL"},
+                            "registrationDate": "2021-01-13T00:00:00.000Z"}})
+    assert (o["id"], o["price"], o["cash"], o["cond"], o["km"], o["reg"], o["gear"], o["version"], o["island"], o["listed"]) == \
+        ("op-m9vjxqab", 11319, 12450, True, 82016, "01/2021", "M", "Intens TCe (100 CV)", "Gran Canaria", "2026-11-20")
+    V = {"id": 9, "brand": "Mitsubishi", "model": "ASX", "version": "160 MPI", "carDealership": "Lanzarote", "carDealershipSlug": "lanzarote",
+         "fuel": "Gasolina", "km": 146186, "price": 9990, "cashPrice": 11990, "slug": "mitsubishi-asx_9", "transmission": "Manual", "year": 2018,
+         "month": 6, "hp": 117, "seats": 5, "multimedia": ["Apple CarPlay"], "security": ["Asistente de arranque en pendiente"]}
+    f = flexicar.parse_item(V, {"lanzarote": {"zipCode": "35500"}})
+    assert f["price"] == 9990 and f["cash"] == 11990 and f["island"] == "Lanzarote" and f["reg"] == "06/2018"
+    fd = flexicar.parse_detail(V)
+    assert fd["carplay"] and fd["hill"] and fd["eq_known"] and fd["seats"] == 5
+    a = autosroso.parse_item({"id": "1749-3826341-0", "make": "Citroën", "model": "C3", "version": "PureTech 83", "registrationDate": "2022-11-01",
+                              "kilometers": 74000, "pictures": ["https://i/a.jpg"], "prices": {"price": 7490, "financingPrice": 6990},
+                              "characteristics": {"power": 82, "transmission": "Manual"}, "consumption": {"fuel": "Gasolina"}},
+                             {"/coche/citroen-c3-2022-3826341-0/"})
+    assert a["id"] == "ar-3826341" and a["url"].endswith("/coche/citroen-c3-2022-3826341-0/") and a["cash"] == 7490 and a["price"] == 6990
+    g = gtcars.parse_item({"id": 5, "nombre": "180 AMG", "potencia": 136, "precio": 21900, "precio_oferta": 19900, "color": "NEGRO", "year": "2018",
+                           "kilometros": 79000, "plazas": 5, "url": "/vehiculo/x-5", "marca": {"nombre": "Mercedes-Benz"}, "modelo": {"nombre": "Clase A"},
+                           "cambio": {"nombre": "Automático"}, "combustible": {"nombre": "Diesel"}})
+    assert g["price"] == 19900 == g["cash"] and g["gear"] == "A" and g["year"] == 2018
+    m = motores.parse_item({"id": 7, "marca": {"nombre": "Seat"}, "modelo": {"nombre": "Arona"}, "version": "1.0 TSI", "publicado": 1798654795,
+                            "potencia": 110, "kilometros": 51707, "imagen": "https://i/m.jpg", "url": "https://www.motor.es/segunda-mano/anuncio/7",
+                            "precio": {"venta": 15985}, "financiacion": {"precio": 14985}, "matriculacion": {"anno": 2023, "mes": 4},
+                            "combustible": "Gasolina", "vendedor": {"id": 45431, "poblacion": "Telde"}}, "35")
+    assert m["cash"] == 15985 and m["price"] == 14985 and m["seller"] == "Miguel León" and m["island"] == "Gran Canaria" and m["reg"] == "04/2023"
+
+
+AC = ("<h1 class=\"h2\" data-name=\"Dacia Sandero Stepway&nbsp;1.0 TCe 90CV\"><div class=\"%s headercarsticker\">x</div></h1>"
+      "<script>fbq('x',{postal_code: '35660', make: 'Dacia', model: 'Sandero', year: '2022', exterior_color: 'Azul', transmission: 'Manual', fuel_type: 'Gasolina'})</script>"
+      "<div class=\"current-price\"> 14 900 € </div><div class=\"car-extra-info\"><p>Vehículo disponible en Fuerteventura</p><p>PRECIO FINANCIADO: 13.900 €</p>"
+      "<p>¡NUNCA DE ALQUILER! (NO RENT A CAR)</p></div><div class=\"feature\"><img src=\"k.png\" alt=\"km\" /> <p>20 000 km</p></div>"
+      "<img alt=\"kw\" /> <p>90CV</p><ul><li>5 plazas</li></ul>")
+DA = ('<script type="application/ld+json">{"@type":"Car","brand":{"name":"VOLKSWAGEN"},"model":"Polo","vehicleConfiguration":"Polo Connect 1.0 TSI DSG7",'
+      '"offers":{"price":16490,"availability":"https://schema.org/InStock"},"mileageFromOdometer":{"value":72256},"dateVehicleFirstRegistered":"2024-01-31",'
+      '"fuelType":"Gasoline","vehicleTransmission":"https://schema.org/AutomaticTransmission","enginePower":{"value":95}}</script><p>Descuento al financiar</p> -700 €')
+
+
+def test_page_sites(tmp_path, monkeypatch):
+    r = aboutcars.parse_page(AC % "automatic", "https://aboutcars.es/es/cars/dacia-7/")
+    assert (r["id"], r["cash"], r["price"], r["km"], r["hp"], r["seats"], r["island"], r["flags"]) == \
+        ("ac-dacia-7", 14900, 13900, 20000, 90, 5, "Fuerteventura", [])
+    assert aboutcars.parse_page(AC % "sold", "https://aboutcars.es/es/cars/x/") is None
+    d = domingoalonso.parse_page(DA, "https://domingoalonsoocasion.com/volkswagen/polo-1/")
+    assert d["cash"] == 16490 and d["price"] == 15790 and d["version"] == "Connect 1.0 TSI DSG7" and d["reg"] == "01/2024" and d["gear"] == "A"
+    # begrenzt je Lauf, Bekanntes bleibt, Verschwundenes fällt heraus
+    urls = [f"https://domingoalonsoocasion.com/volkswagen/polo-{i}/" for i in range(5)] + ["https://domingoalonsoocasion.com/yamaha/mt-1/"]
+    pages = {}
+
+    class R:
+        def __init__(self, t): self.text = t  # noqa: E704
+
+    def get(u, **k):
+        pages[u] = pages.get(u, 0) + 1
+        return R("".join(f"<loc>{x}</loc>" for x in urls) if u.endswith(".xml") else DA)
+    monkeypatch.setattr(domingoalonso, "get", get)
+    monkeypatch.setattr(domingoalonso, "PER_RUN", 3)
+    monkeypatch.setattr(domingoalonso.C, "PAUSE", 0)
+    st = State(tmp_path)
+    one = domingoalonso.collect(lambda m: None, st)
+    collect.merge(st, "da", one, "2026-12-30T10:00Z")
+    two = domingoalonso.collect(lambda m: None, st)
+    assert len(one) == 3 and len(two) == 5 and all(x["bulk"] for x in two.values()) and not any("yamaha" in u for u in pages)
+    collect.merge(st, "da", two, "2026-12-31T10:00Z")
+    n = sum(pages.values())
+    gone = urls.pop(0)
+    three = domingoalonso.collect(lambda m: None, st)
+    assert len(three) == 4 and gone not in [x["url"] for x in three.values()] and sum(pages.values()) == n + 1  # nur die Sitemap
+
+
+def _car(i, src, km, price, seller, **k):
+    r = dict(id=i, src=src, make="Skoda", model="Kamiq", year=2023, km=km, price=price, url="u" + i, seller=seller, first="2026-12-20T10:00Z", **k)
+    r["mkey"] = build.mkey(r)
+    return r
+
+
+def test_bundle():
+    rows = [_car("as-1", "as", 79046, 17990, "DOMINGO ALONSO OCASIÓN", island="Gran Canaria", seats=5),
+            _car("as-2", "as", 79046, 17990, "DOMINGO ALONSO OCASIÓN TENERIFE", island="Teneriffa"),
+            _car("da-1", "da", 79046, 17990, "Domingo Alonso Ocasión", cash=18490),
+            _car("cc-1", "cc", 79291, 18173, "OcasionPlus", island="Gran Canaria", hist=[["2026-12-20", 19000], ["2026-12-28", 18173]]),
+            _car("op-1", "op", 79350, 18173, "OcasionPlus Las Palmas", island="Gran Canaria"),
+            _car("as-3", "as", 70000, 15990, "Torino Autocasion", island="Teneriffa"),
+            _car("cc-2", "cc", 70000, 15990, "FLEXICAR LANZAROTE", island="Lanzarote")]
+    build.dedupe(rows, {"op": "2026-12-30"})
+    by = {r["id"]: r for r in rows}
+    a = by["as-1"]
+    assert by["as-2"]["dup"] == "as-1" and by["da-1"]["dup"] == "as-1" and a["cash"] == 18490 and a["cash_src"] == "Domingo Alonso"
+    assert a["isls"] == ["Gran Canaria", "Teneriffa"] and len(a["also"]) == 2
+    # anderer Händler, ähnlicher km-Stand → eigenes Auto; gleicher Händler, km leicht verändert → eins, eigene Seite führt
+    assert by["cc-1"]["dup"] == "op-1" and not by["op-1"].get("dup") and len(by["op-1"]["hist"]) == 2
+    assert not by["as-3"].get("dup") and not by["cc-2"].get("dup")  # runde km, verschiedene Händler
+    # auf AutoScout24 weg, auf der Händlerseite noch da → nicht verkauft, Erstfund bleibt
+    old = dict(_car("as-9", "as", 51234, 15000, "Domingo Alonso Ocasión"), gone="2026-12-28T10:00Z")
+    neu = dict(_car("da-9", "da", 51234, 15000, "Domingo Alonso Ocasión"), first="2026-12-30T10:00Z")
+    weg = dict(_car("as-8", "as", 61234, 15000, "Domingo Alonso Ocasión"), gone="2026-12-28T10:00Z")
+    build.dedupe([old, neu, weg], {"da": "2026-12-30"})
+    assert old["dup"] == "da-9" and neu["first"] == "2026-12-20T10:00Z" and neu["prev"] == ["as-9"] and not weg.get("dup")
+    # Sammelangebot auf zwei Inseln → eins
+    g = [dict(_car(f"ov-g{i}", "ov", None, 8395, "Orvecame", island=x), multi=True, version="Fiat 500") for i, x in ((1, "Gran Canaria"), (2, "Teneriffa"))]
+    build.dedupe(g)
+    assert g[1]["dup"] == "ov-g1" and g[0]["isls"] == ["Gran Canaria", "Teneriffa"]
 
 
 def test_rules():
@@ -147,3 +281,4 @@ def test_pipeline(tmp_path):
     assert x0["drop"] == 500 and x0["exp"] and x0["score"] is not None
     assert json.loads((out / "data" / "gone.json").read_text()) == []
     assert any(s["name"] == "coches.net" for s in d["meta"]["sites"]) and "probe" not in d["meta"]["status"]
+    assert len({s["name"] for s in d["meta"]["sites"]}) == len(d["meta"]["sites"])

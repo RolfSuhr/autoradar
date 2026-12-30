@@ -1,12 +1,34 @@
 """Ein Lauf: alle Quellen abfragen, Zustand fortschreiben (neu, Preisänderung, verschwunden, wieder eingestellt)."""
 import argparse, re, time, traceback
 from collections import defaultdict
-from . import autoscout, wallapop, cochesnet, cochescom, buscocoches, probe, config as C
+from typing import Callable, NamedTuple, Optional
+from . import (aboutcars, autoscout, autosroso, cochescom, domingoalonso, flexicar, gtcars, motores, ocasionplus, orvecame,
+               wallapop, probe, config as C)
 from .store import State, now_iso, days_since
 
-SOURCES = {"as": ("AutoScout24", autoscout.collect), "cn": ("coches.net", cochesnet.collect),
-           "cc": ("coches.com", cochescom.collect), "bc": ("buscocoches", buscocoches.collect),
-           "wp": ("wallapop", wallapop.collect)}
+
+class Source(NamedTuple):
+    name: str
+    collect: Callable                 # (log, st) → {id: Datensatz}
+    detail: Optional[Callable] = None  # (Datensatz) → Zusatzdaten der Inseratsseite
+    limit: int = 0                    # höchstens so viele Inseratsseiten je Lauf
+    refresh: int = 10                 # nach so vielen Tagen neu lesen
+    pause: float = C.PAUSE
+
+
+SOURCES = {
+    "as": Source("AutoScout24", autoscout.collect, autoscout.detail, C.AS_DETAILS_PER_RUN, C.AS_DETAIL_REFRESH_DAYS, C.SLEEP),
+    "cc": Source("coches.com", cochescom.collect),
+    "me": Source("motor.es", motores.collect),
+    "wp": Source("wallapop", wallapop.collect),
+    "ov": Source("Orvecame", orvecame.collect, orvecame.detail, 300, 7),
+    "da": Source("Domingo Alonso", domingoalonso.collect),
+    "op": Source("OcasionPlus", ocasionplus.collect),
+    "fx": Source("Flexicar", flexicar.collect, flexicar.detail, 500, 20),
+    "ar": Source("Autos Roso", autosroso.collect),
+    "gt": Source("GTCars", gtcars.collect),
+    "ac": Source("AboutCars", aboutcars.collect),
+}
 KEEP = ("first", "seen", "gone", "hist", "det", "det_ts", "det_price", "miss", "miss_ts", "prev")
 MISS_RUNS = 3  # erst nach so vielen verpassten (erfolgreichen) Läufen gilt ein Inserat als weg
 
@@ -43,12 +65,12 @@ def _k(r):
 
 
 def _same_car(a, b):
-    """Gleiches Auto beim gleichen Verkäufer: km ±300 (bzw. ±0,5 %), Preis ±10 %."""
+    """Gleiches Auto beim gleichen Verkäufer: gleicher km-Stand (±5) und Preis ±10 %, oder km ±100 bei gleichem Preis."""
     if a.get("km") is None or b.get("km") is None or not a.get("price") or not b.get("price"):
         return False
-    tol = max(300, 0.005 * a["km"])
+    d = abs(a["km"] - b["km"])
     sa, sb = (a.get("seller") or "")[:10].lower(), (b.get("seller") or "")[:10].lower()
-    return abs(a["km"] - b["km"]) <= tol and abs(a["price"] - b["price"]) <= 0.10 * a["price"] and sa == sb
+    return sa == sb and (d <= 5 and abs(a["price"] - b["price"]) <= 0.10 * a["price"] or d <= 100 and a["price"] == b["price"])
 
 
 def relink(st, log):
@@ -81,25 +103,25 @@ def relink(st, log):
     return n
 
 
-def details(st, log, limit):
-    """AutoScout-Detailseiten: neue Inserate zuerst, dann Preisänderungen, dann veraltete."""
-    todo = [r for r in st.items.values() if r["src"] == "as" and not r.get("gone") and not r.get("miss") and (
-        not r.get("det") or r.get("det_price") != r.get("price")
-        or days_since(r.get("det_ts")) > C.AS_DETAIL_REFRESH_DAYS)]
+def details(st, log, src, limit):
+    """Inseratsseiten einer Quelle lesen: neue zuerst, dann Preisänderungen, dann veraltete."""
+    s = SOURCES[src]
+    todo = [r for r in st.items.values() if r["src"] == src and not r.get("gone") and not r.get("miss") and (
+        not r.get("det") or r.get("det_price") != r.get("price") or days_since(r.get("det_ts")) > s.refresh)]
     todo.sort(key=lambda r: (bool(r.get("det")), r.get("det_ts") or ""))
     ok = err = 0
     for r in todo[:limit]:
         try:
-            r["det"] = autoscout.detail(r["url"], r["price"])
+            r["det"] = s.detail(r)
             r["det_ts"], r["det_price"] = now_iso(), r["price"]
             ok += 1
         except Exception as e:  # noqa: BLE001
             err += 1
             if err >= 15 and ok == 0:
-                log(f"Detailseiten: Abbruch nach {err} Fehlern ({e})")
+                log(f"{s.name} Inseratsseiten: Abbruch nach {err} Fehlern ({e})")
                 break
-        time.sleep(C.SLEEP)
-    log(f"AutoScout24 Details: {ok} geholt, {err} Fehler, {max(0, len(todo) - limit)} warten")
+        time.sleep(s.pause)
+    log(f"{s.name} Inseratsseiten: {ok} gelesen, {err} Fehler, {max(0, len(todo) - limit)} warten")
     return ok, err
 
 
@@ -107,30 +129,34 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--store", default="store")
     ap.add_argument("--details", type=int, default=C.AS_DETAILS_PER_RUN)
-    ap.add_argument("--only", default="", help="nur diese Quellen, z. B. as oder wp")
+    ap.add_argument("--only", default="", help="nur diese Quellen (Kürzel aus SOURCES, z. B. as,wp)")
     a = ap.parse_args()
     st, ts = State(a.store), now_iso()
     log = lambda m: print(m, flush=True)  # noqa: E731
-    for src, (name, fn) in SOURCES.items():
-        if a.only and src not in a.only.split(","):
-            continue
+    only = [x for x in a.only.split(",") if x] or list(SOURCES)
+    # Quellen, die es nicht mehr gibt: Inserate und Status entfernen (nicht als „verkauft“ zählen)
+    st.items = {k: r for k, r in st.items.items() if r["src"] in SOURCES}
+    st.status = {k: v for k, v in st.status.items() if k in SOURCES or k in ("run", "probe")}
+    for src in only:
+        name = SOURCES[src].name
         before = sum(1 for r in st.items.values() if r["src"] == src and not r.get("gone"))
         prev = st.status.get(src) or {}
         since = prev.get("since") or min((r.get("first") or ts for r in st.items.values() if r["src"] == src), default=ts)
         try:
-            fresh = fn(log)
+            fresh = SOURCES[src].collect(log, st)
             if before >= 30 and len(fresh) < 0.3 * before:
                 raise RuntimeError(f"nur {len(fresh)} statt ~{before} Inserate – Quelle wohl gestört, nichts als verkauft markiert")
             n, c, g = merge(st, src, fresh, ts)
             st.status[src] = dict(name=name, ok=True, ts=ts, n=len(fresh), new=n, chg=c, gone=g, err=None,
-                                  last_ok=ts, since=since)
+                                  last_ok=ts, since=since, last_new=ts if n else prev.get("last_new") or since)
             log(f"{name}: {n} neu, {c} Preisänderungen, {g} verschwunden")
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
             st.status[src] = dict(prev, name=name, ok=False, ts=ts, err=str(e)[:300], since=since)
     relink(st, log)
-    if not a.only or "as" in a.only:
-        details(st, log, a.details)
+    for src in only:
+        if SOURCES[src].detail:
+            details(st, log, src, a.details if src == "as" else SOURCES[src].limit)
     if not a.only:
         try:
             probe.run(st.status, log)
