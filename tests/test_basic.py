@@ -264,6 +264,8 @@ def test_rules():
     assert "sauger" in rules.check(s, 2026)[1]
     p = dict(autoscout.parse_listing(AS), make="Peugeot", model="2008", version="1.2 PureTech 100")
     assert any("PureTech" in n for n in rules.notes(p))
+    f = dict(autoscout.parse_listing(AS), make="Ford", model="EcoSport", version="1.0T EcoBoost 92kW (125CV) S&S Active")
+    assert any("EcoBoost" in n for n in rules.notes(f)) and not any("EcoBoost" in n for n in rules.notes(dict(f, version="1.0 EcoBoost MHEV")))
     k = dict(autoscout.parse_listing(AS), model="Octavia", make="Skoda")
     assert not rules.check(k, 2026)[0]
     assert rules.check(dict(autoscout.parse_listing(AS), make="Volkswagen", model="Multivan", version="2.0 TDI"), 2026)[0]
