@@ -266,6 +266,8 @@ def test_rules():
     assert any("PureTech" in n for n in rules.notes(p))
     f = dict(autoscout.parse_listing(AS), make="Ford", model="EcoSport", version="1.0T EcoBoost 92kW (125CV) S&S Active")
     assert any("EcoBoost" in n for n in rules.notes(f)) and not any("EcoBoost" in n for n in rules.notes(dict(f, version="1.0 EcoBoost MHEV")))
+    m = dict(autoscout.parse_listing(AS), make="Renault", model="Megane", version="TECH ROAD Energy TCe 97kW (130CV)", year=2019)
+    assert any("Ölverbrauch" in n for n in rules.notes(m)) and not any("Ölverbrauch" in n for n in rules.notes(dict(m, version="Intens TCe 103kW")))
     k = dict(autoscout.parse_listing(AS), model="Octavia", make="Skoda")
     assert not rules.check(k, 2026)[0]
     assert rules.check(dict(autoscout.parse_listing(AS), make="Volkswagen", model="Multivan", version="2.0 TDI"), 2026)[0]

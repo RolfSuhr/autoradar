@@ -128,7 +128,7 @@ def notes(r):
         n.append("1.5 BlueHDi: Steuerkette – Stellantis-Sonderkulanz (Bj. 10/2017–01/2023) und AdBlue prüfen")
     if mk == "ford" and re.search(r"\b1\.0", t) and not re.search(r"mhev|h[ií]brid|hybrid", t):
         n.append("1.0 EcoBoost: je nach Version Zahnriemen in Öl (bekannte Motorschäden) oder Kette – per Fahrgestellnummer klären")
-    if mk == "renault" and re.search(r"1\.2 ?tce|tce 1[23]0", t) and y <= 2018:
+    if mk == "renault" and re.search(r"1\.2 ?tce|tce 1[23]0|energy tce (88|97) ?kw", t) and y <= (2019 if "energy" in t else 2018):
         n.append("1.2 TCe (H5Ft): Ölverbrauch prüfen")
     if re.search(r"\bdsg\b|dsg7|s ?tronic", t) and re.search(r"1\.0|1\.5|1\.4", t):
         n.append("DSG7 (trocken): Kupplung bei Bergfahrten verschleißanfällig – Probefahrt am Berg")
