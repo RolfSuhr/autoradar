@@ -1,0 +1,35 @@
+name: Test Händler
+on:
+  push:
+    branches: [test-haendler]
+permissions:
+  contents: read
+jobs:
+  dgt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: |
+          python - <<'P'
+          import io, zipfile, time
+          from autoradar import net
+          for y, m in ((2024, 1), (2023, 7), (2026, 11), (2017, 5)):
+              u = f"https://www.dgt.es/microdatos/salida/{y}/{m}/vehiculos/matriculaciones/export_mensual_mat_{y}{m:02d}.zip"
+              try:
+                  r = net.session().get(u, timeout=120)
+                  b = r.content
+                  print("DGT", y, m, r.status_code, r.headers.get("content-type"), len(b), b[:2])
+                  if b[:2] == b"PK":
+                      z = zipfile.ZipFile(io.BytesIO(b)); n = z.namelist()[0]; t = z.read(n)
+                      L = t.split(b"\n"); print("DGT", n, len(t), len(L), "Kopf", L[0][:150], "Laenge", len(L[1]), len(L[2]))
+                      print("DGT BSP", L[1][:260])
+                  else:
+                      print("DGT", b[:200])
+              except Exception as e:
+                  print("DGT", y, m, type(e).__name__, str(e)[:150])
+              time.sleep(2)
+          P
