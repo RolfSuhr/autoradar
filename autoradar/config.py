@@ -68,10 +68,14 @@ CARPLAY = re.compile(r"car ?play|android ?auto|mirror ?link", re.I)
 HILL = re.compile(r"(salida|arranque)s? en (cuesta|pendiente|rampa)|(control|ayuda|asist\w+)(?:(?!descenso)[^.,;]){0,30}(pendientes?|cuestas?)\b|"
                   r"hill[- ]?(hold|start|assist)|hillhold", re.I)
 
+# Ex-Mietwagen: „procedente de alquiler“, „ex rent a car“ … bzw. ausdrücklich verneint („nunca de alquiler“)
+RENTAL = re.compile(r"proceden(te|cia) de (alquiler|rent)|ex[- ]?alquiler|(veh[ií]culo|coche) de alquiler|rent[ -]?a[ -]?car|"
+                    r"de renting|ex[- ]?renting|flota de alquiler|ex[- ]?rental", re.I)
+RENT_YES, RENT_NO = "Ex-Mietwagen laut Inserat", "kein Mietwagen laut Inserat"
+FLEET_MIN = 4  # so viele gleiche Autos (Modell, Motor, Zulassungsmonat) → vermutlich Ex-Mietwagen, siehe build.fleets
+
 # Warnbegriffe im Inseratstext → Warnung am Auto
 RED_FLAGS = [
-    (re.compile(r"proceden(te|cia) de (alquiler|rent)|ex[- ]?alquiler|veh[ií]culo de alquiler|rent ?a ?car|"
-                r"de renting|ex[- ]?renting|flota de alquiler|ex[- ]?rental", re.I), "Ex-Mietwagen (procedente de alquiler)"),
     (re.compile(r"siniestr|accidentad|golpe(ado)?\b|da[ñn]os? estructural|chasis da", re.I), "Unfall/Schaden erwähnt"),
     (re.compile(r"motor (nuevo|cambiado|reconstruido|reparado)|cambio de motor|motor de segunda", re.I), "Motor getauscht/repariert"),
     (re.compile(r"sin itv|itv caducada|no pasa (la )?itv", re.I), "ohne gültige ITV"),
@@ -81,11 +85,11 @@ RED_FLAGS = [
     (re.compile(r"importad[oa]|procedente de (alemania|francia|b[ée]lgica|holanda|pen[ií]nsula)", re.I), "importiert / nicht kanarisch – IGIC/Zulassung prüfen"),
     (re.compile(r"\b(taxi|vtc|uber|cabify)\b", re.I), "ehemaliges Taxi/VTC"),
 ]
-# Verneinungen („nunca de alquiler“, „NO RENT A CAR“, „sin golpes“) zählen nicht als Warnung
-NEGATED = re.compile(
-    r"\b(?:no|nunca|jam[aá]s|ni|sin)\s+(?:(?:es|ha|sido|fue|procede\w*|proviene|viene|de|del|un|una|uso|como|ning[uú]n|"
-    r"veh[ií]culos?|coches?|haber|tenido|empresas?|pasado|por)\s+){0,5}"
-    r"(?:alquiler\w*|rent[\s-]*a[\s-]*car|rent(?:ing|al)|taxis?|vtc|siniestr\w*|accident\w*|golpe\w*)", re.I)
+# Verneinungen („nunca utilizado como rent a car“, „sin golpes“) zählen nicht als Warnung
+_FILL = (r"(?:es|era|ha|sido|fue|haya|hab[ií]a|procede\w*|provien\w*|viene|utilizad[oa]|usad[oa]|dedicad[oa]|destinad[oa]|de|del|un|"
+         r"una|uso|como|para|al?|ning[uú]n|veh[ií]culos?|coches?|haber|tenido|empresas?|pasado|por|flotas?|en|su|vida)")
+NEGATED = re.compile(rf"\b(?:no|nunca|jam[aá]s|ni|sin)\s+(?:{_FILL}\s+){{0,6}}(?:(?P<rent>alquil\w*|rent[\s-]*a[\s-]*car|rent(?:ing|al))|"
+                     r"taxis?|vtc|siniestr\w*|accident\w*|golpe\w*)", re.I)
 
 # Barpreis im Text („precio al contado“ u. ä.)
 CASH = re.compile(r"(?:precio\s+(?:al\s+)?contado|al\s+contado|pago\s+al\s+contado|sin\s+financiar|"

@@ -12,7 +12,8 @@ Sammelt einmal täglich die Auto-Inserate der Kanaren (Provinz 35 und 38) und ze
 - **Bester Deal:** je Modell ein erwarteter Preis nach Baujahr und km (aus allen Inseraten, auch verkauften) → „12 % unter Markt“. Über 35 % darunter = verdächtig.
 - **Barpreis:** aus den Preisfeldern der Händlerseiten, von coches.com und motor.es oder dem Text („precio al contado“, „sin financiar“ …), auch vom selben Auto auf einem anderen Portal. Preise, die nur mit Finanzierung gelten, sind markiert.
 - **Neu und Preissenkungen:** jedes Inserat mit erstem Auftauchen und Preisverlauf.
-- **Warnungen:** Ex-Mietwagen („procedente de alquiler“, „rent a car“), Unfall, Motortausch, ohne ITV, Defekt, Embargo, Import, Taxi/VTC sowie auffällige km/Baujahr-Kombinationen.
+- **Ex-Mietwagen:** „Ex-Mietwagen“ = steht im Inserat oder Verkäufer ist Cicar; „vermutlich Ex-Mietwagen“ = mindestens 4 gleiche Autos (Modell, Motor, Zulassungsmonat) auf dem Markt und passender km-Stand (`build.fleets`, Schwelle `FLEET_MIN` in `config.py`). Eigener Filter. Ohne Markierung heißt nicht „kein Mietwagen“.
+- **Warnungen:** Unfall, Motortausch, ohne ITV, Defekt, Embargo, Import, Taxi/VTC sowie auffällige km/Baujahr-Kombinationen.
 - **Motor-Hinweise:** 1.2 PureTech (Zahnriemen in Öl), 1.5 BlueHDi (Steuerkette, Sonderkulanz), 1.2 TCe (Ölverbrauch), trockenes DSG7, Plug-in-Hybride, Privatkauf (+5,5 % ITP).
 - **Merken/Ausblenden:** im eigenen Browser gespeichert; gemerkte Autos bleiben als „nicht mehr online“ sichtbar.
 - **Eigene Kriterien:** Preis, Baujahr, Sitze, Marken und Ausschlüsse im Reiter *Kriterien* einstellbar; Filter und Kriterien stehen im Link (teilbar).

@@ -77,6 +77,11 @@ def _eff(r):
     r["make"], r["model"] = canon_make(r.get("make"), r.get("model") or "")
     r["flags"] = sorted(set((r.get("flags") or []) + (d.get("flags") or [])))
     cv = re.search(r"(\d{2,3}) ?cv\b", r.get("version") or "", re.I)
+    # Mietwagen-Angaben aus den Warnungen lösen: 2 = sicher, -1 = laut Inserat nie, None = unbekannt (→ fleets)
+    rent = [f for f in r["flags"] if "Mietwagen" in f]
+    r["flags"] = [f for f in r["flags"] if f not in rent]
+    yes = [f for f in rent if f != C.RENT_NO and "procedente" not in f]  # alte Markierung kannte keine Verneinung
+    r["rent"], r["rent_txt"] = (2, yes[0]) if yes else (-1, None) if C.RENT_NO in rent else (None, None)
     r["hp"] = next((x for x in (r.get("hp"), d.get("hp"), int(cv[1]) if cv else None) if x and x < 900), None)  # „1200 cv“ = Tippfehler
     if not str(r.get("img") or "").startswith("https://") or NO_IMG.search(r["img"]):
         r["img"] = None  # Platzhalter → Bild eines anderen Inserats nehmen
@@ -263,6 +268,8 @@ def dedupe(rows, since=None):
         a["flags"] = sorted({f for r in g for f in r.get("flags") or []})
         for k in ("carplay", "eq_known", "reserved"):
             a[k] = any(r.get(k) for r in g)
+        a["rent"] = max((r["rent"] for r in g if r.get("rent")), default=None)
+        a["rent_txt"] = next((r["rent_txt"] for r in g if r.get("rent_txt")), None)
         if len(a.get("reg") or "") < 7:
             a["reg"] = next((r["reg"] for r in g if len(r.get("reg") or "") == 7), a.get("reg"))
         a["listed"] = min((r["listed"] for r in g if r.get("listed")), default=None)
@@ -286,6 +293,49 @@ def dedupe(rows, since=None):
             r["isls"] = sorted((n for n, k in c.items() if k >= 0.2 * c.total()), key=lambda x: ISL.get(x, 9))
             r["island"] = r["isls"][0] if r["isls"] else None
     return rows
+
+
+# --- Vermutliche Ex-Mietwagen ----------------------------------------------------
+def fix_months(rows):
+    """Manche Händler tragen immer Januar ein, wenn sie nur das Jahr angeben (Anteil über 25 % statt rund 8 %) → Monat streichen."""
+    c = defaultdict(lambda: [0, 0])
+    for r in rows:
+        if dealer(r) and len(r.get("reg") or "") == 7:
+            c[dealer(r)][0] += 1
+            c[dealer(r)][1] += r["reg"].startswith("01")
+    for r in rows:
+        n, jan = c.get(dealer(r), (0, 0))
+        if n >= 5 and jan / n > 0.25 and (r.get("reg") or "").startswith("01/"):
+            r["reg"] = r["reg"][3:]
+
+
+def fleets(rows, now, seen):
+    """Vermieter lassen viele gleiche Autos auf einmal zu und verkaufen sie auf einmal: Stehen mindestens FLEET_MIN gleiche Autos
+    (Modell, Motor, Zulassungsmonat; aktiv oder in den letzten 60 Tagen verschwunden) auf dem Markt und passt der km-Stand zur
+    Gruppe, gilt ein Händlerauto als vermutlicher Ex-Mietwagen. Kontrolle am 30.12.2026 (nur Autos mit bekanntem Monat):
+    Händlerautos ab Baujahr 2020 46 %, von 2017–2019 0 von 386, Privatverkäufer 0 von 53.
+    seen merkt sich die größte Gruppe, falls die Flotte nach und nach abverkauft wird."""
+    g = defaultdict(list)
+    for r in rows:
+        if len(r.get("reg") or "") == 7 and r.get("km") is not None and r["mkey"].split("|")[1]:
+            g[(r["mkey"], r["reg"], (r.get("fuel") or "").lower().startswith("di"))].append(r)
+    for (mk, reg, diesel), xs in g.items():
+        usual = Counter(r["hp"] for r in xs if r.get("hp")).most_common(1)
+        hp = lambda r: r.get("hp") or (usual[0][0] if usual else 0)  # noqa: E731
+        xs.sort(key=hp)
+        groups = [[xs[0]]]
+        for a, b in zip(xs, xs[1:]):  # gleicher Motor: höchstens 4 PS Abstand
+            groups.append([b]) if hp(b) - hp(a) > 4 else groups[-1].append(b)
+        age = max(0.1, (now.year - int(reg[3:])) + (now.month - int(reg[:2]) + 0.5) / 12)
+        for q in groups:
+            k, med = f"{mk}|{reg}|{'d' if diesel else 'b'}{round(hp(q[0]) / 5) * 5}", statistics.median(x["km"] for x in q)
+            n = max(seen.get(k, 0), len(q))
+            if n >= 3:
+                seen[k] = n
+            for r in q:
+                if n >= C.FLEET_MIN and not r.get("rent") and dealer(r) and r["km"] >= max(5000, 7000 * age) \
+                        and 0.5 * med <= r["km"] <= 1.8 * med:
+                    r["rent"], r["fleet"] = 1, n
 
 
 # --- Marktwert -----------------------------------------------------------------
@@ -355,6 +405,8 @@ def feed(items, out, now):
         t = datetime.strptime(ts[:16], "%Y-%m-%dT%H:%M").replace(tzinfo=timezone.utc)
         title = f"{tag}: {x['make']} {x['model']} {x.get('year') or ''}, {eur(x.get('km'))} km – {eur(x['eff'])} € bar"
         desc = f"{x.get('ver') or ''} · {x.get('hp') or '?'} PS · {x.get('island') or ''} · {x.get('seller') or ''}"
+        if (x.get("rent") or 0) > 0:
+            desc += " · Ex-Mietwagen" if x["rent"] == 2 else " · vermutlich Ex-Mietwagen"
         if x.get("score") is not None:
             desc += f" · {abs(round(x['score'] * 100))} % {'unter' if x['score'] > 0 else 'über'} Markt"
         parts.append(f"<item><title>{xesc(title)}</title><link>{xesc(x['url'])}</link>"
@@ -383,9 +435,12 @@ def main():
         r["model"] = names.get(r["mkey"], r.get("model"))
     srcs = {k: st.status[k] for k in SOURCES if k in st.status}
     since = {k: (v.get("since") or "")[:10] for k, v in srcs.items()}
+    fix_months(rows)
     dedupe(rows, since)
     surcharge = estimate_cash(rows)
     uniq = [r for r in rows if not r.get("dup")]
+    fleets(uniq, now, st.cache.setdefault("fleet", {}))
+    st.save_cache()
     mod, slopes = market(uniq, cy)
     stale = {k: int(days_since(v.get("last_ok"))) for k, v in srcs.items() if days_since(v.get("last_ok")) >= 2}
     act, gone = [], []
@@ -413,7 +468,7 @@ def main():
             "hp": r.get("hp"), "color": r.get("color"), "cp": r.get("carplay"), "city": r.get("city"),
             "island": r.get("island"), "isls": r["isls"] if len(r["isls"]) > 1 else None, "seller": r.get("seller"),
             "priv": r.get("private"), "owners": r.get("owners"), "seats": r.get("seats"), "uph": r.get("upholstery"),
-            "kind": r.get("kind"), "hill": r.get("hill"),
+            "kind": r.get("kind"), "hill": r.get("hill"), "rent": r.get("rent"), "rent_txt": r.get("rent_txt"),
             "ok": ok, "fail": rules.fails(r), "wish": rules.wishes(r), "warn": warn,
             "notes": rules.notes(r) + ([f"{SRCNAME[r['src']]} ist seit {stale[r['src']]} Tagen nicht abrufbar – "
                                          "Inserat vielleicht nicht mehr aktuell"] if r["src"] in stale else []),
@@ -458,6 +513,7 @@ def main():
     meta = {"built": now.strftime("%Y-%m-%dT%H:%MZ"), "run": st.status.get("run"),
             "status": srcs,
             "crit": C.CRIT, "makes": sorted(C.MAKES), "fail_text": rules.FAIL_TEXT, "sites": sites,
+            "rent": dict(Counter(str(x["rent"] or 0) for x in act)),
             "dups": sum(1 for r in rows if r.get("dup") and not r.get("gone")), "active": len(act), "gone": len(gone),
             "surcharge": round((surcharge - 1) * 100, 1), "slopes": [round(s, 4) for s in slopes]}
     dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))  # noqa: E731

@@ -31,4 +31,7 @@ class State:
         with gzip.open(self.dir / "listings.json.gz", "wt", encoding="utf-8") as f:
             json.dump(self.items, f, ensure_ascii=False, separators=(",", ":"))
         (self.dir / "status.json").write_text(json.dumps(self.status, ensure_ascii=False, indent=1), "utf-8")
+        self.save_cache()
+
+    def save_cache(self):
         (self.dir / "cache.json").write_text(json.dumps(self.cache, separators=(",", ":")), "utf-8")

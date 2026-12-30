@@ -18,7 +18,8 @@ def message(site, hours=26, limit=15):
     for e, x in rows[:limit]:
         deal = f", {round(x['score'] * 100)} % unter Markt" if x.get("score") and x["score"] > 0 else ""
         km = f"{x.get('km', 0):,}".replace(",", ".")
-        lines.append(f"{e['tag']} {x['make']} {x['model']} {x.get('year', '')}, {km} km – {eur(x.get('eff'))} bar{deal}"
+        rent = {2: " · Ex-Mietwagen", 1: " · vermutlich Ex-Mietwagen"}.get(x.get("rent"), "")
+        lines.append(f"{e['tag']} {x['make']} {x['model']} {x.get('year', '')}, {km} km – {eur(x.get('eff'))} bar{deal}{rent}"
                      f" ({x.get('island', '')})\n{x['url']}")
     if len(rows) > limit:
         lines.append(f"… und {len(rows) - limit} weitere: https://rolfsuhr.github.io/autoradar/")

@@ -1,8 +1,10 @@
 """Offline-Test mit nachgebauten Portaldaten: Parser, Zusammenführen, Bewertung, Webseite."""
 import json, random, subprocess, sys
+from datetime import datetime, timezone
 from pathlib import Path
 from autoradar import (aboutcars, autoscout, autosroso, build, cochescom, collect, domingoalonso, flexicar, gtcars, motores, net,
                        ocasionplus, orvecame, rules, wallapop, webdata)
+from autoradar import config as C
 from autoradar.store import State
 
 AS = {"id": "abc-1", "url": "/anuncios/dacia-duster-x-abc-1?src=1", "images": ["https://img/x.jpg"],
@@ -49,9 +51,13 @@ def test_cochescom_and_rules():
     assert c["reg"] == "05/2025" and c["seats"] == 5
     cash, flags = rules.scan_text("Coche procedente de alquiler. Precio al contado 12.500€", 11500)
     assert cash == 12500 and any("Mietwagen" in f for f in flags)
-    assert rules.scan_text("Vehículo particular, ¡NUNCA DE ALQUILER! (NO RENT A CAR), sin golpes, garantía de averías, VTCAR")[1] == []
+    assert rules.scan_text("Vehículo particular, ¡NUNCA DE ALQUILER! (NO RENT A CAR), sin golpes, garantía de averías, VTCAR")[1] == \
+        [C.RENT_NO]
+    for t in ("nunca utilizado como Rent a Car", "no ha sido de alquiler", "NO RENT-A-CAR", "nunca procedente de Rent a Car"):
+        assert rules.scan_text(t)[1] == [C.RENT_NO], t
+    assert rules.scan_text("sin golpes")[1] == [] and rules.scan_text("no negociable, ex rent a car")[1] == [C.RENT_YES]
     assert rules.scan_text("sin garantía, procedente de alquiler y con avería de motor")[1] == \
-        ["Ex-Mietwagen (procedente de alquiler)", "Defekt erwähnt"]
+        [C.RENT_YES, "Defekt erwähnt"]
     w = rules.warnings({"year": 2025, "km": 90000}, 2026)
     assert any("unplausibel" in x for x in w)
 
@@ -154,7 +160,7 @@ DA = ('<script type="application/ld+json">{"@type":"Car","brand":{"name":"VOLKSW
 def test_page_sites(tmp_path, monkeypatch):
     r = aboutcars.parse_page(AC % "automatic", "https://aboutcars.es/es/cars/dacia-7/")
     assert (r["id"], r["cash"], r["price"], r["km"], r["hp"], r["seats"], r["island"], r["flags"]) == \
-        ("ac-dacia-7", 14900, 13900, 20000, 90, 5, "Fuerteventura", [])
+        ("ac-dacia-7", 14900, 13900, 20000, 90, 5, "Fuerteventura", [C.RENT_NO])
     assert aboutcars.parse_page(AC % "sold", "https://aboutcars.es/es/cars/x/") is None
     d = domingoalonso.parse_page(DA, "https://domingoalonsoocasion.com/volkswagen/polo-1/")
     assert d["cash"] == 16490 and d["price"] == 15790 and d["version"] == "Connect 1.0 TSI DSG7" and d["reg"] == "01/2024" and d["gear"] == "A"
@@ -215,6 +221,32 @@ def test_bundle():
     g = [dict(_car(f"ov-g{i}", "ov", None, 8395, "Orvecame", island=x), multi=True, version="Fiat 500") for i, x in ((1, "Gran Canaria"), (2, "Teneriffa"))]
     build.dedupe(g)
     assert g[1]["dup"] == "ov-g1" and g[0]["isls"] == ["Gran Canaria", "Teneriffa"]
+
+
+def test_fleets():
+    """Ab 4 gleichen Autos eines Monats „vermutlich“; Ausreißer, anderer Motor, Privatverkäufer und „nunca de alquiler“ nicht."""
+    now = datetime(2026, 12, 30, tzinfo=timezone.utc)
+    mk = lambda i, km, **k: dict(_car(f"as-{i}", "as", km, 15000, "Domingo Alonso Ocasión"), **{"reg": "10/2023", "hp": 110, **k})  # noqa: E731
+    rows = [mk(i, 55000 + 1000 * i, hp=109 + i % 2) for i in range(4)] + [mk(7, 9000), mk(8, 56000, rent=-1), mk(9, 57000, rent=2)]
+    rows += [dict(mk(10, 58000), seller="Privat", private=True), mk(11, 57000, hp=150), mk(12, 56500, reg="2023")]
+    seen = {}
+    build.fleets(rows, now, seen)
+    assert [r.get("rent") for r in rows] == [1] * 4 + [None, -1, 2, None, None, None] and rows[0]["fleet"] == 8
+    rest = [mk(20, 55500), mk(21, 58000)]            # Gruppe fast abverkauft → Markierung bleibt
+    build.fleets(rest, now, seen)
+    assert [r["rent"] for r in rest] == [1, 1]
+    few = [mk(i, 55000, reg="11/2023") for i in range(30, 33)]
+    build.fleets(few, now, seen)
+    assert not any(r.get("rent") for r in few)
+    # Händler, der immer Januar einträgt: Monat zählt nicht
+    jan = [dict(mk(i, 50000, reg="01/2022"), seller="LG Automoción") for i in range(50, 56)] + [mk(60, 1, reg="01/2024")] + \
+        [mk(61 + i, 1, reg="05/2024") for i in range(9)]
+    build.fix_months(jan)
+    assert jan[0]["reg"] == "2022" and jan[6]["reg"] == "01/2024"
+    e = build._eff(dict(mk(40, 60000), flags=[C.RENT_NO, "Defekt erwähnt"], det={"flags": []}))
+    assert e["rent"] == -1 and e["flags"] == ["Defekt erwähnt"]
+    assert build._eff(dict(mk(41, 60000), flags=["Ex-Mietwagen (Cicar)"]))["rent"] == 2
+    assert build._eff(dict(mk(42, 60000), flags=["Ex-Mietwagen (procedente de alquiler)"]))["rent"] is None  # alte Markierung
 
 
 def test_rules():

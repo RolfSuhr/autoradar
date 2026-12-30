@@ -92,6 +92,8 @@ def parse_detail(pp, price):
     v = d.get("vehicle") or {}
     desc = re.sub(r"<[^>]+>", " ", d.get("description") or "")
     cash, flags = rules.scan_text(desc, price)
+    if v.get("isRental"):
+        flags = [C.RENT_YES] + [f for f in flags if f not in (C.RENT_YES, C.RENT_NO)]
     eq = json.dumps(v.get("equipment") or {}, ensure_ascii=False)
     return {
         "cash": cash, "flags": flags, "color": v.get("bodyColor") or None,

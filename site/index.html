@@ -29,7 +29,7 @@ main{max-width:1280px;margin:auto;padding:14px 20px 60px}
 .img:not(:has(img))::after{content:"kein Foto";position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:13px}
 .badges{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap}
 .b{font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff}
-.b.deal{background:var(--acc);color:#fff}.b.new{background:var(--new);color:#fff}.b.drop{background:#b35c00;color:#fff}.b.w{background:#8a1c1c}
+.b.deal{background:var(--acc);color:#fff}.b.new{background:var(--new);color:#fff}.b.drop{background:#b35c00;color:#fff}.b.w{background:#8a1c1c}.b.rent{background:#7a3300}.b.rent.maybe{background:#7d6215}
 .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
 .t{font-weight:650;font-size:16px}.v{color:var(--mute);font-size:12.5px;margin-top:-4px}
 .price{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.price b{font-size:20px}.price span{color:var(--mute);font-size:12.5px}
@@ -76,6 +76,7 @@ h2{font-size:17px;margin:26px 0 8px}
     <label>Insel<select id="f-isl"><option value="">alle Kanaren</option></select></label>
     <label>Quelle<select id="f-src"><option value="">alle</option></select></label>
     <label>Verkäufer<select id="f-sel"><option value="">alle</option><option value="d">Händler</option><option value="p">Privat</option></select></label>
+    <label>Ex-Mietwagen<select id="f-rent"><option value="">alle zeigen</option><option value="s">sichere ausblenden</option><option value="v">auch vermutete ausblenden</option><option value="n">nur Ex-Mietwagen</option></select></label>
     <label>Sortierung<select id="f-sort"><option value="deal">Bester Deal</option><option value="price">Barpreis ↑</option><option value="new">Neueste</option><option value="km">km ↑</option><option value="year">Baujahr ↓</option></select></label>
     <div class="checks">
       <label><input type="checkbox" id="f-ok"> nur passende (siehe Kriterien)</label>
@@ -152,8 +153,15 @@ h2{font-size:17px;margin:26px 0 8px}
   <p>Viele Händler inserieren jedes Auto in allen Filialen. Dann stehen mehrere Inseln am Auto und der Insel-Filter findet es unter jeder davon – wo es wirklich steht, beim Händler fragen.</p>
   <h3>Neu, verkauft, wieder eingestellt</h3>
   <p>Ein Inserat gilt erst als verschwunden, wenn es in drei Läufen hintereinander fehlt. Taucht dasselbe Auto beim selben Händler unter neuer Inserats-Nummer wieder auf (km ±300, Preis ±10 %), übernimmt es den alten Eintrag mit Erstfund und Preisverlauf – es ist dann weder „neu“ noch „verkauft“. „online seit“ ist das Inseratsdatum des Portals (wo bekannt), sonst steht da, seit wann der Radar es kennt.</p>
+  <h3>Ex-Mietwagen</h3>
+  <p>Kaum ein Händler schreibt dazu, dass ein Auto vermietet war. Darum gibt es zwei Stufen:</p>
+  <ul>
+    <li><b>Ex-Mietwagen</b> – steht im Inserat (<i>procedente de alquiler</i>, <i>ex rent a car</i> …) oder die Autovermietung Cicar verkauft es selbst.</li>
+    <li><b>vermutlich Ex-Mietwagen</b> – mindestens 4 gleiche Autos (Modell, Motor, Zulassungsmonat) sind auf dem Markt, und der km-Stand passt zur Gruppe. So verkaufen Vermieter ihre Flotten. Bei Händlerautos ab Baujahr 2020 trifft das auf knapp die Hälfte zu, bei älteren und bei Privatverkäufern auf keines (Stand 30.12.2026, nur Autos mit bekanntem Monat). Einzelne können trotzdem Leasing- oder Firmenwagen sein.</li>
+  </ul>
+  <p><b>Ohne Markierung heißt nicht „kein Mietwagen“.</b> Einige Händler geben nur das Baujahr an oder tragen immer Januar ein – dann lässt sich nichts sagen. Steht im Inserat <i>nunca de alquiler</i> oder <i>no rent a car</i>, zeigt das Auto „laut Inserat nie Mietwagen gewesen“. Am sichersten ist der <i>informe completo</i> der Verkehrsbehörde DGT zum Kennzeichen: Er zeigt, ob die früheren Halter Personen oder Firmen waren. Frage an den Händler: <i>„¿Este coche procede de alquiler (rent a car)?“</i></p>
   <h3>Warnungen</h3>
-  <p>Der Inseratstext wird nach Begriffen wie <i>procedente de alquiler</i>, <i>ex-alquiler</i>, <i>rent a car</i> (Ex-Mietwagen), <i>siniestro/accidentado</i>, <i>motor cambiado</i>, <i>sin ITV</i>, <i>con avería</i>, <i>embargo</i>, <i>importado</i> und <i>taxi/VTC</i> durchsucht; Verneinungen wie <i>nunca de alquiler</i> zählen nicht. Dazu auffällige Kombinationen aus Baujahr und km. Autos mit Warnung stehen in der Deal-Sortierung hinten.</p>
+  <p>Der Inseratstext wird nach Begriffen wie <i>siniestro/accidentado</i>, <i>motor cambiado</i>, <i>sin ITV</i>, <i>con avería</i>, <i>embargo</i>, <i>importado</i> und <i>taxi/VTC</i> durchsucht; Verneinungen wie <i>sin golpes</i> zählen nicht. Dazu auffällige Kombinationen aus Baujahr und km. Autos mit Warnung stehen in der Deal-Sortierung hinten.</p>
   <h3>Bester Deal</h3>
   <p>Grundlage ist der <b>Barpreis</b>. Der erwartete Preis kommt aus allen Inseraten (auch verkauften): ein Preisniveau je Modell plus eine Wertverlustkurve nach Alter und km – gemeinsam über alle Modelle geschätzt, Modelle mit vielen Inseraten bekommen ihre eigene Kurve. „12 % unter Markt“ heißt: so viel günstiger als ein vergleichbares Auto gleichen Alters und km-Stands. Über 35 % darunter wird als verdächtig markiert.</p>
   <h3>Barpreis</h3>
@@ -175,7 +183,7 @@ const days=ts=>ts?(Date.now()-T(ts))/864e5:1e9;
 const dmy=ts=>ts?new Date(T(ts)).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"2-digit"}):"";
 let D=null,GONE=null,FAV=new Set(store.get("fav",[])),HID=new Set(store.get("hid",[])),shown=60,gshown=200;
 // --- Filter (F) und Kriterien (K): Browser-Speicher + Link (#…) -------------
-const DEF={q:"",km:"",hp:"",gear:"",fuel:"",isl:"",src:"",sel:"",sort:"deal",ok:true,new:false,drop:false,cp:false,fav:false,hid:false,warn:false};
+const DEF={q:"",km:"",hp:"",gear:"",fuel:"",isl:"",src:"",sel:"",rent:"",sort:"deal",ok:true,new:false,drop:false,cp:false,fav:false,hid:false,warn:false};
 let F=Object.assign({},DEF,store.get("f",{})),K=null,KDEF=null;
 const CODES=["body","kombi","sauger","weakhybrid","ev","reserved"];
 function fromHash(){const p=new URLSearchParams(location.hash.slice(1));if(![...p.keys()].length)return;
@@ -202,6 +210,7 @@ function pass(x){const q=F.q.trim().toLowerCase();
   if(F.gear&&x.gear!==F.gear)return false;if(F.fuel&&!(x.fuel||"").toLowerCase().includes(F.fuel))return false;
   if(F.src&&x.src!==F.src&&!(x.also||[]).some(a=>a.src===SRC[F.src]))return false;
   if(F.isl&&!isls(x).includes(F.isl))return false;
+  if(F.rent==="s"&&x.rent===2||F.rent==="v"&&x.rent>0||F.rent==="n"&&!(x.rent>0))return false;
   if(F.sel==="d"&&(x.priv||x.src==="wp"))return false;if(F.sel==="p"&&!(x.priv||x.src==="wp"))return false;
   if(F.new&&!isNew(x))return false;if(F.drop&&!x.drop)return false;if(F.cp&&!x.cp)return false;return true}
 const isls=x=>x.isls||(x.island?[x.island]:[]);  // Händler inserieren ein Auto oft in mehreren Filialen
@@ -215,6 +224,7 @@ function card(x){const b=[],w=x._why||[];
   if(x.off)b.push('<span class="b w">nicht mehr online</span>');
   if(!x.off&&x.score!=null&&x.score>=.08&&!x.warn.length)b.push(`<span class="b deal">★ ${Math.round(x.score*100)} % unter Markt</span>`);
   if(!x.off&&isNew(x))b.push('<span class="b new">NEU</span>');if(x.drop)b.push(`<span class="b drop">↓ ${eur(x.drop)}</span>`);
+  if(x.rent>0)b.push(x.rent===2?'<span class="b rent">Ex-Mietwagen</span>':'<span class="b rent maybe">vermutlich Ex-Mietwagen</span>');
   if((x.warn||[]).length)b.push('<span class="b w">⚠ prüfen</span>');b.push(`<span class="b">${SRC[x.src]||x.src}${x.also&&x.also.length?" +"+x.also.length:""}</span>`);
   const price=x.cash?`<b>${eur(x.cash)}</b><span>bar${x.cash_src?" (laut "+esc(x.cash_src)+")":""}${x.cash!==x.price?" · Werbepreis "+eur(x.price):""}</span>`
     :x.cest?`<b>~${eur(x.eff)}</b><span>bar geschätzt (Werbepreis ${eur(x.price)} + ${x.cest_pct} %) – nachfragen</span>`
@@ -223,7 +233,7 @@ function card(x){const b=[],w=x._why||[];
   const mkt=x.exp?`<div class="mkt ${x.score>0?"g":"r"}">Markt: ~${eur(x.exp)} bar (${x.n} Inserate, nach Alter und km) · ${x.score>0?Math.round(x.score*100)+" % günstiger":Math.round(-x.score*100)+" % teurer"}</div>`:"";
   const hist=x.hist&&x.hist.length>1?`<div class="mkt r">Preisverlauf: ${x.hist.map(h=>eur(h[1])+" ("+dmy(h[0])+")").join(" → ")}</div>`:"";
   const also=x.also&&x.also.length?`<div class="mkt r">Auch auf: ${x.also.map(a=>`<a href="${safeUrl(a.url)||"#"}" target="_blank" rel="noopener">${esc(a.src)}</a>${a.where?" ("+esc(a.where)+")":""} ${eur(a.cash||a.price)}`).join(" · ")}</div>`:"";
-  const n=[...(x.warn||[]).map(s=>`<li class="w">${s}</li>`),...(x.notes||[]).map(s=>`<li>${s}</li>`),...(x.wish||[]).map(s=>`<li>${s}</li>`),...(w.length?[`<li class="x">passt nicht: ${w.join(", ")}</li>`]:[])].join("");
+  const n=[...(x.rent===2?[`<li class="w">${x.rent_txt||"Ex-Mietwagen"}</li>`]:[]),...(x.warn||[]).map(s=>`<li class="w">${s}</li>`),...(x.notes||[]).map(s=>`<li>${s}</li>`),...(x.wish||[]).map(s=>`<li>${s}</li>`),...(w.length?[`<li class="x">passt nicht: ${w.join(", ")}</li>`]:[])].join("");
   return `<div class="card${x.off?" off":w.length?" no":""}"><div class="img">${x.img?`<img src="${x.img}" alt="" loading="lazy" onerror="this.remove()">`:""}<div class="badges">${b.join("")}</div></div>
   <div class="body"><div class="t">${x.make} ${x.model}</div><div class="v">${x.ver||""}</div><div class="price">${price}</div><div class="specs">${sp}</div>${mkt}${hist}${also}${n?`<ul class="n">${n}</ul>`:""}
   <div class="foot"><span>${x.seller||""}${x.city&&!(x.seller||"").includes(x.city)?" · "+x.city:""}${x.isls?" ("+x.isls.join(" / ")+")":x.island&&!(x.city||"").includes(x.island)?" ("+x.island+")":x.island?"":" · Insel erfragen"} · ${since(x)}</span><span><button class="ic${FAV.has(x.id)?" on":""}" data-fav="${x.id}" title="merken">${FAV.has(x.id)?"★":"☆"}</button> ${x.off?"":`<button class="ic" data-hid="${x.id}" title="${HID.has(x.id)?"wieder zeigen":"ausblenden"}">${HID.has(x.id)?"↺":"✕"}</button> `}<a href="${x.url}" target="_blank" rel="noopener">Inserat ↗</a></span></div></div></div>`}
@@ -278,7 +288,7 @@ function sites(m){const lab={abgefragt:"✓ abgefragt",erreichbar:"○ erreichba
   m.sites.map(s=>`<tr><td>${s.url&&safeUrl(s.url)?`<a href="${safeUrl(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`:esc(s.name)}</td><td>${esc(s.kind)}</td><td>${lab[s.state]||esc(s.state)}</td><td class="r">${s.n!=null?fmt(s.n)+(s.new?` <span class="sub">+${fmt(s.new)}</span>`:""):s.on_as?fmt(s.on_as)+" über Portale":"–"}</td><td>${dt(s.ts)}</td><td>${dt(s.last_ok)}</td><td>${esc(s.note||"")}</td></tr>`).join("")}
 // --- Verkauft (erst beim Öffnen laden) ----------------------------------------
 let GP=null,GBYID=new Map();
-function cleanItem(x){["warn","fail","notes","wish"].forEach(k=>x[k]=x[k]||[]);["make","model","ver","seller","city","color","fuel","reg","island","kind"].forEach(k=>x[k]=esc(x[k]));if(x.isls)x.isls=x.isls.map(esc);x.url=safeUrl(x.url)||"#";x.img=safeUrl(x.img);return x}
+function cleanItem(x){["warn","fail","notes","wish"].forEach(k=>x[k]=x[k]||[]);["make","model","ver","seller","city","color","fuel","reg","island","kind","rent_txt"].forEach(k=>x[k]=esc(x[k]));if(x.isls)x.isls=x.isls.map(esc);x.url=safeUrl(x.url)||"#";x.img=safeUrl(x.img);return x}
 function loadGone(){return GP||(GP=fetch("data/gone.json",{cache:"no-cache"}).then(r=>r.json()).then(g=>{GONE=g.map(cleanItem);
   GONE.forEach(x=>{GBYID.set(x.id,x);(x.prev||[]).forEach(p=>GBYID.set(p,x))});return GONE}))}
 function gone(){loadGone().then(xs=>{

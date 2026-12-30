@@ -19,8 +19,10 @@ def scan_text(text, price=None):
         if x and (not price or price - 300 <= x <= price + 8000) and 1000 <= x <= 100000:
             cash = x
             break
+    neg = any(m["rent"] for m in C.NEGATED.finditer(t))
     t = C.NEGATED.sub(" ", t)
-    return cash, [label for rx, label in C.RED_FLAGS if rx.search(t)]
+    rent = [C.RENT_YES] if C.RENTAL.search(t) else [C.RENT_NO] if neg else []
+    return cash, rent + [label for rx, label in C.RED_FLAGS if rx.search(t)]
 
 
 def _txt(r):
@@ -110,6 +112,10 @@ def notes(r):
     """Bekannte Schwachstellen und Kaufhinweise."""
     mk, t, y = (r.get("make") or "").lower(), _txt(r).lower(), r.get("year") or 0
     n = []
+    if r.get("rent") == 1:
+        n.append(f"vermutlich Ex-Mietwagen: {r['fleet']} gleiche Autos mit Zulassung {r['reg']} auf dem Markt – nachfragen")
+    elif r.get("rent") == -1:
+        n.append("laut Inserat nie Mietwagen gewesen")
     petrol = (r.get("fuel") or "").lower().startswith("gasol") and not C.HYBRID.search(t)
     if mk in STELLANTIS and re.search(r"puretech|\bpt ?\d{2,3}|1\.2 ?t|turbo 1[03]0|1\.2.*(100|110|130|136)", t) and "hybrid" not in t \
             and not re.match(r"astra", t):
