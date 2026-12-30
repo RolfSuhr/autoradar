@@ -238,6 +238,12 @@ def test_fleets():
     few = [mk(i, 55000, reg="11/2023") for i in range(30, 33)]
     build.fleets(few, now, seen)
     assert not any(r.get("rent") for r in few)
+    # ohne Monat: ab 5 gleichen (Ausführung, Baujahr) beim selben Händler; fast neue und andere Händler nicht
+    v = dict(reg="2023", version="1.0 TSI Connect")
+    own = [mk(i, 48000 + 100 * i, **v) for i in range(80, 85)] + [mk(90, 900, **v), dict(mk(91, 52000, **v), seller="Autos Pepe")]
+    build.fleets(own, now, {})
+    assert [r.get("rent") for r in own] == [1] * 5 + [None, None] and own[0]["fleet"] == 6
+    assert "beim selben Händler" in rules.notes(own[0])[0]
     # Händler, der immer Januar einträgt: Monat zählt nicht
     jan = [dict(mk(i, 50000, reg="01/2022"), seller="LG Automoción") for i in range(50, 56)] + [mk(60, 1, reg="01/2024")] + \
         [mk(61 + i, 1, reg="05/2024") for i in range(9)]
@@ -266,6 +272,11 @@ def test_rules():
     assert "age" in rules.check(dict(autoscout.parse_listing(AS), year=2016), 2026)[1]
     c = dict(autoscout.parse_listing(AS), version="1.0 TSI Variant", model="Golf", make="Volkswagen")
     assert "kombi" in rules.check(c, 2026)[1]
+    assert rules.fails({"model": "Leon", "version": "Leon ST 1.5 TSI"}) == rules.fails({"model": "308", "version": "SW Allure 1.5 BlueHDi"}) == ["kombi"]
+    for m, v in (("Ateca", "1.0 TSI 81kW St&Sp Style"), ("Puma", "1.0 EcoBoost MHEV ST-Line"), ("Focus", "1.0 Ecoboost ST Line"),
+                 ("Fabia", "Combi 1.0 TSI"), ("Ibiza", "ST 1.0 EcoTSI")):  # Ausstattung bzw. Kombi unter 4,50 m
+        assert not rules.fails({"model": m, "version": v}), m
+    assert build._group("GANGA CARS LAS PALMAS") == build._group("Gestican Automóviles") and build._group("Gecko Tenerife") == "gecko"
     assert rules.clean_seats(2) is None and rules.clean_seats(5) == 5 and rules.clean_seats(4) == 4
     assert rules.infer_gear({"model": "Polo", "version": "1.0 TSI 95 DSG7", "gear": "M"}) == "A"
     assert rules.fails({"model": "C3", "version": "1.2 PureTech 82", "fuel": "Gasolina", "hp": 82}) == ["sauger"]

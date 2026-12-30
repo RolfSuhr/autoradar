@@ -97,6 +97,8 @@ def _group(name):
     s = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]", " ", _plain(name).lower())).strip()
     if s in ("", "handler", "privat", "wallapop"):
         return None
+    if s.startswith("gecko "):  # Filialen Lanzarote und Teneriffa mit denselben Autos
+        return "gecko"
     return next((x["name"].lower() for x in C.SITES if x.get("dealer") and re.search(x["dealer"], s)), " ".join(s.split()[:2]))
 
 
@@ -310,11 +312,30 @@ def fix_months(rows):
 
 
 def fleets(rows, now, seen):
-    """Vermieter lassen viele gleiche Autos auf einmal zu und verkaufen sie auf einmal: Stehen mindestens FLEET_MIN gleiche Autos
-    (Modell, Motor, Zulassungsmonat; aktiv oder in den letzten 60 Tagen verschwunden) auf dem Markt und passt der km-Stand zur
-    Gruppe, gilt ein Händlerauto als vermutlicher Ex-Mietwagen. Kontrolle am 30.12.2026 (nur Autos mit bekanntem Monat):
-    Händlerautos ab Baujahr 2020 46 %, von 2017–2019 0 von 386, Privatverkäufer 0 von 53.
+    """Vermieter lassen viele gleiche Autos auf einmal zu und verkaufen sie auf einmal. Als vermutlicher Ex-Mietwagen gilt ein
+    Händlerauto, dessen km-Stand zur Gruppe passt (aktiv oder in den letzten 60 Tagen verschwunden), wenn
+    (1) mindestens FLEET_MIN gleiche Autos (Modell, Motor, Zulassungsmonat) auf dem Markt sind oder
+    (2) der Händler mindestens FLEET_SAME gleiche Autos (Ausführung, Baujahr) hat – für Inserate ohne Monat und Flotten, die
+    über mehrere Monate zugelassen wurden. Kontrolle am 30.12.2026: 2017–2019 0 von 797, Privatverkäufer 0.
     seen merkt sich die größte Gruppe, falls die Flotte nach und nach abverkauft wird."""
+    _fleets_month(rows, now, seen)
+    g = defaultdict(list)
+    for r in rows:
+        ver = re.sub(r"[^a-z0-9]", "", _plain(r.get("version")).lower())
+        if dealer(r) and ver and r.get("km") is not None and r.get("year") and r["mkey"].split("|")[1]:
+            g[f"{dealer(r)}|{r['mkey']}|{r['year']}|{ver}"].append(r)
+    for k, q in g.items():
+        n, med = max(seen.get(k, 0), len(q)), statistics.median(x["km"] for x in q)
+        if n >= 4:
+            seen[k] = n
+        low = max(5000, 7000 * (now.year - q[0]["year"] - 1 + now.month / 12))  # so jung wie möglich gerechnet
+        for r in q:
+            if n >= C.FLEET_SAME and not r.get("rent") and r["km"] >= low and 0.5 * med <= r["km"] <= 1.8 * med:
+                r["rent"], r["fleet"], r["fleet_own"] = 1, n, True
+
+
+def _fleets_month(rows, now, seen):
+    """Regel 1 von fleets."""
     g = defaultdict(list)
     for r in rows:
         if len(r.get("reg") or "") == 7 and r.get("km") is not None and r["mkey"].split("|")[1]:

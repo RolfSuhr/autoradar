@@ -49,10 +49,12 @@ BAD_MODELS = re.compile(
     r"x-trail|corolla cross|prius.*|c5 aircross|grandland.*|insignia|santa fe|sorento|"
     r"up!?|mii|citigo|aygo.*|i10|picanto|twingo|spring|ka\+?|ami|c1|108|beetle)$", re.I)
 
-# Kombis und Langversionen über die Versionsbezeichnung
+# Kombis und Langversionen über die Versionsbezeichnung („ST-Line“ und „St&Sp“ sind keine)
 BAD_VERSION = re.compile(
-    r"\b(ST|SW|CW)\b|sportstourer|sports tourer|variant|tourer|grand ?tour|kombi|touring|"
+    r"\bST\b(?![ .-]?(?:line|&))|\b(SW|CW)\b|sportstourer|sports tourer|variant|tourer|grand ?tour|kombi|touring|"
     r"wagon|estate|familiar|sportwagon|combi\b", re.I)
+
+SHORT_ESTATE = re.compile(r"^(fabia|ibiza|clio|arona)\b", re.I)  # auch als Kombi unter 4,30 m
 
 TURBO = re.compile(
     r"t-?gdi|tgdi|\btsi\b|tfsi|\btce\b|ecoboost|puretech|\bthp\b|turbo|\bdci\b|\btdi\b|crdi|"
@@ -72,7 +74,8 @@ HILL = re.compile(r"(salida|arranque)s? en (cuesta|pendiente|rampa)|(control|ayu
 RENTAL = re.compile(r"proceden(te|cia) de (alquiler|rent)|ex[- ]?alquiler|(veh[ií]culo|coche) de alquiler|rent[ -]?a[ -]?car|"
                     r"de renting|ex[- ]?renting|flota de alquiler|ex[- ]?rental", re.I)
 RENT_YES, RENT_NO = "Ex-Mietwagen laut Inserat", "kein Mietwagen laut Inserat"
-FLEET_MIN = 4  # so viele gleiche Autos (Modell, Motor, Zulassungsmonat) → vermutlich Ex-Mietwagen, siehe build.fleets
+FLEET_MIN = 4   # so viele gleiche Autos (Modell, Motor, Zulassungsmonat) → vermutlich Ex-Mietwagen, siehe build.fleets
+FLEET_SAME = 5  # … oder so viele gleiche Autos (Ausführung, Baujahr) beim selben Händler
 
 # Warnbegriffe im Inseratstext → Warnung am Auto
 RED_FLAGS = [
@@ -115,7 +118,7 @@ SITES = [
     dict(name="AboutCars", kind="Händler", url="https://aboutcars.es/es/buy-your-car/", collect="ac", dealer=r"about ?cars"),
     dict(name="Miguel León", kind="Händler", url=None, dealer=r"miguel leon",
          note="eigene Bestandsseite verbietet automatische Abrufe (robots.txt) – der Bestand kommt über AutoScout24, coches.com und motor.es"),
-    dict(name="Gestican", kind="Händler", url=None, dealer=r"gestican", note="über die Portale erfasst"),
+    dict(name="Gestican", kind="Händler", url=None, dealer=r"gestican|ganga ?cars", note="über die Portale erfasst, inseriert auch als Ganga Cars"),
     dict(name="Caetano Fórmula", kind="Händler", url=None, dealer=r"caetano", note="über die Portale erfasst"),
     dict(name="Hyundai Canarias", kind="Händler", url="https://www.hyundai.com/canarias/es/promociones", dealer=r"hyundai",
          note="Bestandsseite verbietet automatische Abrufe (robots.txt); Neuwagen-Aktionen bitte selbst ansehen"),

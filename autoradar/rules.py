@@ -62,7 +62,7 @@ def fails(r):
         pass  # Bulli erlaubt
     elif C.BAD_MODELS.match(model):
         f.append("body")
-    elif C.BAD_VERSION.search(t):
+    elif C.BAD_VERSION.search(t) and not C.SHORT_ESTATE.match(model):
         f.append("kombi")
     fuel = (r.get("fuel") or "").lower()
     if "eléctr" in fuel or "electric" in fuel:
@@ -113,7 +113,8 @@ def notes(r):
     mk, t, y = (r.get("make") or "").lower(), _txt(r).lower(), r.get("year") or 0
     n = []
     if r.get("rent") == 1:
-        n.append(f"vermutlich Ex-Mietwagen: {r['fleet']} gleiche Autos mit Zulassung {r['reg']} auf dem Markt – nachfragen")
+        n.append(f"vermutlich Ex-Mietwagen: {r['fleet']} gleiche Autos " + (f"von {r['year']} beim selben Händler" if r.get("fleet_own")
+                 else f"mit Zulassung {r['reg']} auf dem Markt") + " – nachfragen")
     elif r.get("rent") == -1:
         n.append("laut Inserat nie Mietwagen gewesen")
     petrol = (r.get("fuel") or "").lower().startswith("gasol") and not C.HYBRID.search(t)
