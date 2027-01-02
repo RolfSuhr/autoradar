@@ -1,0 +1,243 @@
+{
+ "as": {
+  "name": "AutoScout24",
+  "ok": true,
+  "ts": "2027-01-02T12:37Z",
+  "n": 5364,
+  "new": 0,
+  "chg": 46,
+  "gone": 418,
+  "err": null,
+  "last_ok": "2027-01-02T12:37Z",
+  "since": "2026-12-20T19:39Z",
+  "last_new": "2027-01-01T13:55Z"
+ },
+ "wp": {
+  "name": "wallapop",
+  "ok": false,
+  "ts": "2027-01-02T12:37Z",
+  "n": 1085,
+  "new": 27,
+  "chg": 6,
+  "gone": 0,
+  "err": "HTTP 403",
+  "last_ok": "2026-12-30T19:28Z",
+  "since": "2026-12-20T20:55Z"
+ },
+ "run": "2027-01-02T12:37Z",
+ "probe": {
+  "coches.net": {
+   "ts": "2027-01-02T13:10Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2027-01-02T13:10Z"
+  },
+  "milanuncios": {
+   "ts": "2027-01-02T13:10Z",
+   "state": "gesperrt",
+   "note": "HTTP 403",
+   "last_ok": null
+  },
+  "autocasion": {
+   "ts": "2027-01-02T13:10Z",
+   "state": "gesperrt",
+   "note": "HTTP 403",
+   "last_ok": null
+  },
+  "coches.com": {
+   "ts": "2026-12-20T20:32Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-20T20:32Z"
+  },
+  "motor.es": {
+   "ts": "2026-12-30T19:47Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-30T19:47Z"
+  },
+  "Orvecame": {
+   "ts": "2026-12-30T19:47Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-30T19:47Z"
+  },
+  "Domingo Alonso": {
+   "ts": "2026-12-20T20:32Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-20T20:32Z"
+  },
+  "Miguel León": {
+   "ts": "2026-12-30T19:47Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-30T19:47Z"
+  },
+  "Hyundai Canarias": {
+   "ts": "2027-01-02T13:10Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2027-01-02T13:10Z"
+  },
+  "Kia Canarias": {
+   "ts": "2027-01-02T13:10Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2027-01-02T13:10Z"
+  },
+  "Flexicar": {
+   "ts": "2026-12-30T19:47Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-30T19:47Z"
+  },
+  "OcasionPlus": {
+   "ts": "2026-12-30T19:47Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-30T19:47Z"
+  },
+  "Domingo Alonso Ocasión": {
+   "ts": "2026-12-30T19:47Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-30T19:47Z"
+  },
+  "Autos Roso": {
+   "ts": "2026-12-30T19:47Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-30T19:47Z"
+  },
+  "GTCars Canarias": {
+   "ts": "2026-12-30T19:47Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-30T19:47Z"
+  },
+  "AboutCars": {
+   "ts": "2026-12-30T19:47Z",
+   "state": "erreichbar",
+   "note": "HTTP 200",
+   "last_ok": "2026-12-30T19:47Z"
+  }
+ },
+ "cc": {
+  "name": "coches.com",
+  "ok": true,
+  "ts": "2027-01-02T12:37Z",
+  "n": 1208,
+  "new": 0,
+  "chg": 0,
+  "gone": 14,
+  "err": null,
+  "last_ok": "2027-01-02T12:37Z",
+  "since": "2026-12-20T20:38Z",
+  "last_new": "2027-01-01T13:55Z"
+ },
+ "ov": {
+  "name": "Orvecame",
+  "ok": true,
+  "ts": "2027-01-02T12:37Z",
+  "n": 106,
+  "new": 0,
+  "chg": 0,
+  "gone": 0,
+  "err": null,
+  "last_ok": "2027-01-02T12:37Z",
+  "since": "2026-12-30T20:31Z",
+  "last_new": "2026-12-30T20:31Z"
+ },
+ "op": {
+  "name": "OcasionPlus",
+  "ok": true,
+  "ts": "2027-01-02T12:37Z",
+  "n": 275,
+  "new": 0,
+  "chg": 0,
+  "gone": 0,
+  "err": null,
+  "last_ok": "2027-01-02T12:37Z",
+  "since": "2026-12-30T20:31Z",
+  "last_new": "2027-01-01T13:55Z"
+ },
+ "ar": {
+  "name": "Autos Roso",
+  "ok": true,
+  "ts": "2027-01-02T12:37Z",
+  "n": 126,
+  "new": 0,
+  "chg": 0,
+  "gone": 1,
+  "err": null,
+  "last_ok": "2027-01-02T12:37Z",
+  "since": "2026-12-30T20:31Z",
+  "last_new": "2026-12-30T20:59Z"
+ },
+ "gt": {
+  "name": "GTCars",
+  "ok": true,
+  "ts": "2027-01-02T12:37Z",
+  "n": 5,
+  "new": 0,
+  "chg": 0,
+  "gone": 1,
+  "err": null,
+  "last_ok": "2027-01-02T12:37Z",
+  "since": "2026-12-30T20:31Z",
+  "last_new": "2026-12-30T20:31Z"
+ },
+ "ac": {
+  "name": "AboutCars",
+  "ok": true,
+  "ts": "2027-01-02T12:37Z",
+  "n": 10,
+  "new": 0,
+  "chg": 0,
+  "gone": 0,
+  "err": null,
+  "last_ok": "2027-01-02T12:37Z",
+  "since": "2026-12-30T20:31Z",
+  "last_new": "2026-12-30T20:31Z"
+ },
+ "fx": {
+  "name": "Flexicar",
+  "ok": true,
+  "ts": "2027-01-02T12:37Z",
+  "n": 357,
+  "new": 0,
+  "chg": 0,
+  "gone": 2,
+  "err": null,
+  "last_ok": "2027-01-02T12:37Z",
+  "since": "2026-12-30T20:31Z",
+  "last_new": "2026-12-31T13:27Z"
+ },
+ "da": {
+  "name": "Domingo Alonso",
+  "ok": true,
+  "ts": "2027-01-02T12:37Z",
+  "n": 1235,
+  "new": 152,
+  "chg": 0,
+  "gone": 0,
+  "err": null,
+  "last_ok": "2027-01-02T12:37Z",
+  "since": "2026-12-30T20:31Z",
+  "last_new": "2027-01-02T12:37Z"
+ },
+ "me": {
+  "name": "motor.es",
+  "ok": true,
+  "ts": "2027-01-02T12:37Z",
+  "n": 548,
+  "new": 0,
+  "chg": 1,
+  "gone": 7,
+  "err": null,
+  "last_ok": "2027-01-02T12:37Z",
+  "since": "2026-12-30T20:31Z",
+  "last_new": "2027-01-01T13:55Z"
+ }
+}
